@@ -1,0 +1,35 @@
+{
+  "manifestVersion": 2,
+  "id": "entry-notice",
+  "kind": "plugin",
+  "name": "Entry Notice",
+  "version": "1.0.0",
+  "author": "openRin",
+  "description": "Configurable per-post and per-page content/copyright notice block rendered below article prose",
+  "i18n": {
+    "en": {
+      "name": "Entry Notice",
+      "description": "Configurable per-post and per-page content/copyright notice block rendered below article prose"
+    },
+    "zh-CN": {
+      "name": "文章内容声明",
+      "description": "在文章或独立页面正文末尾渲染可自定义的内容与版权声明，支持变量插值与 HTML/Markdown 模板"
+    },
+    "zh-TW": {
+      "name": "文章內容聲明",
+      "description": "在文章或獨立頁面正文末尾渲染可自訂的內容與版權聲明，支援變數插值與 HTML/Markdown 模板"
+    },
+    "ja": {
+      "name": "記事ライセンス・注記",
+      "description": "記事や固定ページの本文末尾に、変数展開と HTML/Markdown テンプレート対応の著作権・注記ブロックを表示します"
+    }
+  },
+  "defaultEnabled": true,
+  "server": "./src/server.ts",
+  "ssr": "./src/ssr.tsx",
+  "admin": "./src/admin.ts",
+  "styles": "./src/styles.less",
+  "serverCapabilities": {
+    "routes": ["/v1/admin/entry-notice"]
+  }
+}

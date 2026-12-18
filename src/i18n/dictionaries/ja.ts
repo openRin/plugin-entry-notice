@@ -1,0 +1,36 @@
+export const entryNoticeAdmin = {
+  entryNotice: {
+    sectionTitle: "記事ライセンス・注記",
+    sectionDesc:
+      "記事や固定ページの本文末尾に、カスタマイズ可能な著作権・転載・免責注記ブロックを表示します。HTML（インラインスタイル可）と Markdown の両方に対応しています。",
+    statusActive: "有効",
+    statusInactive: "無効",
+    enabledOnPosts: "記事詳細ページに表示",
+    enabledOnPages: "固定ページに表示",
+    loadDefault: "デフォルトテンプレートを挿入",
+    defaultLoaded: "デフォルトテンプレートを挿入しました。保存すると反映されます。",
+    save: "保存",
+    saving: "保存中...",
+    saved: "記事注記の設定を保存しました",
+    saveFailed: "記事注記の設定を保存できませんでした",
+    loadFailed: "記事注記の設定を読み込めませんでした",
+    variablesLabel: "利用可能な変数（クリックしてカーソル位置に挿入）",
+    templateLabel: "注記テンプレート（HTML または Markdown）",
+    templatePlaceholder:
+      "HTML または Markdown テンプレートを入力してください（例: © {site.name} / {post.url}）",
+    charCount: "{{count}} / {{max}}",
+    previewLabel: "ライブプレビュー",
+    previewHint: "サンプル記事データを用いて分離サンドボックス内で表示",
+    previewTitle: "記事注記のライブプレビュー",
+    previewEmpty:
+      "上にテンプレートを入力するか、「デフォルトテンプレートを挿入」をクリックしてください。",
+    varSiteName: "サイト名",
+    varSiteUrl: "サイトのルート URL",
+    varSiteDescription: "サイトの説明",
+    varPostTitle: "記事・ページのタイトル",
+    varPostUrl: "記事・ページの正規 URL",
+    varPostAuthor: "著者の表示名",
+    varPostPublishedAt: "公開日（YYYY-MM-DD）",
+    varPostUpdatedAt: "更新日（YYYY-MM-DD）",
+  },
+} as const;

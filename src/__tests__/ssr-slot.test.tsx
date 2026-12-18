@@ -1,0 +1,220 @@
+import { describe, expect, it } from "bun:test";
+import { renderNode, type SsrNode } from "@openrin/jsx";
+import { createKernel } from "@openrin/plugin-kernel";
+import type {
+  SsrPageBatchContributor,
+  SsrRegistryService,
+  SsrSlotProvider,
+} from "@openrin/plugin-kernel/ssr";
+import { ENTRY_NOTICE_EXTRAS_KEY, ENTRY_NOTICE_SETTING_KEY } from "../lib/types.ts";
+import { entryNoticeSsrPlugin } from "../ssr.tsx";
+
+function setupSsrHarness() {
+  const slots = new Map<string, SsrSlotProvider[]>();
+  const batchContributors = new Map<string, SsrPageBatchContributor[]>();
+
+  const registry: SsrRegistryService = {
+    addPage: () => () => {},
+    addSlot(slot, provider) {
+      const list = slots.get(slot) ?? [];
+      list.push(provider);
+      slots.set(slot, list);
+      return () => {};
+    },
+    addNavItem: () => () => {},
+    addLiveFragment: () => () => {},
+    registerEnhancerTrigger: () => () => {},
+    extendPageBatch(kind, contributor) {
+      const list = batchContributors.get(kind) ?? [];
+      list.push(contributor);
+      batchContributors.set(kind, list);
+      return () => {};
+    },
+  };
+
+  const kernel = createKernel();
+  kernel.provide("ssr", registry);
+  kernel.plugin(entryNoticeSsrPlugin);
+
+  return {
+    renderAfterProse(ctx: Parameters<SsrSlotProvider>[0]): string | null {
+      const providers = slots.get("entry:after-prose") ?? [];
+      expect(providers.length).toBe(1);
+      const node = providers[0]!(ctx) as SsrNode | null;
+      if (node === null || node === undefined) return null;
+      return renderNode(node);
+    },
+    getEntryBatchContributors(): SsrPageBatchContributor[] {
+      return batchContributors.get("entry") ?? [];
+    },
+  };
+}
+
+describe("entryNoticeSsrPlugin", () => {
+  it("registers an entry page batch contributor that parses entryNotice.config into state.extras", () => {
+    const harness = setupSsrHarness();
+    const contributors = harness.getEntryBatchContributors();
+    expect(contributors.length).toBe(1);
+
+    let boundKey: unknown;
+    const mockDb = {
+      prepare: (_sql: string) => ({
+        bind: (key: unknown) => {
+          boundKey = key;
+          return { sql: _sql, key };
+        },
+      }),
+    };
+
+    const contrib = contributors[0]!({ db: mockDb as never, params: {} });
+    expect(boundKey).toBe(ENTRY_NOTICE_SETTING_KEY);
+    expect(contrib?.statements?.length).toBe(1);
+
+    const state: Record<string, unknown> = {};
+    contrib?.parse?.(
+      [
+        {
+          results: [
+            {
+              value_json: JSON.stringify({
+                enabledOnPosts: true,
+                enabledOnPages: false,
+                template: "<p>Hello {post.title}</p>",
+              }),
+            },
+          ],
+        } as never,
+      ],
+      state,
+    );
+
+    expect((state.extras as Record<string, unknown>)[ENTRY_NOTICE_EXTRAS_KEY]).toEqual({
+      enabledOnPosts: true,
+      enabledOnPages: false,
+      template: "<p>Hello {post.title}</p>",
+    });
+  });
+
+  it("gates rendering cleanly between enabledOnPosts and enabledOnPages", () => {
+    const harness = setupSsrHarness();
+    const baseCtx = {
+      mode: "entry",
+      url: new URL("https://blog.example.com/post/demo"),
+      site: {
+        siteName: "Demo Blog",
+        siteDescription: "Notes",
+        locale: "zh-CN",
+        defaultLocale: "zh-CN",
+      },
+      renderIsland: () => null,
+      config: {},
+    };
+
+    const postHtml = harness.renderAfterProse({
+      ...baseCtx,
+      model: {
+        entry: {
+          slug: "demo",
+          type: "post",
+          title: "My <script>Post</script>",
+          publishedAt: "2026-04-01T00:00:00Z",
+          updatedAt: "2026-04-02T00:00:00Z",
+          author: { displayName: "Alice" },
+        },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: false,
+            template: `<div class="rin-entry-notice-card">{post.title} - {post.url}</div>`,
+          },
+        },
+      },
+    });
+
+    expect(postHtml).toBe(
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><div class="rin-entry-notice-card">My &lt;script&gt;Post&lt;/script&gt; - https://blog.example.com/post/demo</div></aside>`,
+    );
+
+    const skippedPage = harness.renderAfterProse({
+      ...baseCtx,
+      url: new URL("https://blog.example.com/about"),
+      model: {
+        entry: {
+          slug: "about",
+          type: "page",
+          title: "About",
+          updatedAt: "2026-04-02T00:00:00Z",
+          author: { displayName: "Alice" },
+        },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: false,
+            template: `<p>Notice</p>`,
+          },
+        },
+      },
+    });
+    expect(skippedPage).toBeNull();
+
+    const enabledPage = harness.renderAfterProse({
+      ...baseCtx,
+      url: new URL("https://blog.example.com/en/about"),
+      site: {
+        siteName: "Demo Blog",
+        siteDescription: "Notes",
+        locale: "en",
+        defaultLocale: "zh-CN",
+      },
+      model: {
+        entry: {
+          slug: "about",
+          type: "page",
+          title: "About",
+          updatedAt: "2026-04-02T00:00:00Z",
+          author: { displayName: "Alice" },
+        },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: false,
+            enabledOnPages: true,
+            template: `<p>{post.url}</p>`,
+          },
+        },
+      },
+    });
+    expect(enabledPage).toBe(
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><p>https://blog.example.com/en/about</p></aside>`,
+    );
+  });
+
+  it("skips rendering when template is empty or mode is not entry", () => {
+    const harness = setupSsrHarness();
+    const common = {
+      url: new URL("https://blog.example.com/post/demo"),
+      site: { siteName: "Demo", locale: "en", defaultLocale: "en" },
+      renderIsland: () => null,
+      config: {},
+      model: {
+        entry: { slug: "demo", type: "post", title: "Demo", updatedAt: "2026-04-01" },
+        extras: {
+          entryNotice: { enabledOnPosts: true, enabledOnPages: true, template: "   " },
+        },
+      },
+    };
+
+    expect(harness.renderAfterProse({ ...common, mode: "entry" })).toBeNull();
+    expect(
+      harness.renderAfterProse({
+        ...common,
+        mode: "home",
+        model: {
+          ...common.model,
+          extras: {
+            entryNotice: { enabledOnPosts: true, enabledOnPages: true, template: "<p>Hi</p>" },
+          },
+        },
+      }),
+    ).toBeNull();
+  });
+});
