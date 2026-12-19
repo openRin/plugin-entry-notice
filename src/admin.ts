@@ -1,6 +1,10 @@
 import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
-import EntryNoticeSettingsSection from "./admin/EntryNoticeSettingsSection.vue";
+import { defineAsyncComponent } from "vue";
 import { loadEntryNoticeAdminLocale } from "./i18n/admin-async.ts";
+
+const EntryNoticeSettingsSection = defineAsyncComponent(
+  () => import("./admin/EntryNoticeSettingsSection.vue"),
+);
 
 export const entryNoticeAdminPlugin = defineAdminPlugin({
   id: "entry-notice",
