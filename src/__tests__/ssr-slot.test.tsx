@@ -95,6 +95,71 @@ describe("entryNoticeSsrPlugin", () => {
     });
   });
 
+  it("renders from extendPageBatch('entry') state.extras without relying on site.entryNotice", () => {
+    const harness = setupSsrHarness();
+    const contributors = harness.getEntryBatchContributors();
+    expect(contributors.length).toBe(1);
+
+    let executedSql = "";
+    let boundKey: unknown;
+    const mockDb = {
+      prepare: (sql: string) => ({
+        bind: (key: unknown) => {
+          executedSql = sql;
+          boundKey = key;
+          return { sql, key };
+        },
+      }),
+    };
+
+    const contrib = contributors[0]!({ db: mockDb as never, params: {} });
+    expect(executedSql).not.toMatch(/is_public/i);
+    expect(boundKey).toBe(ENTRY_NOTICE_SETTING_KEY);
+
+    const state: Record<string, unknown> = {
+      entry: {
+        slug: "hello",
+        type: "post",
+        title: "Hello",
+        updatedAt: "2026-04-02T00:00:00Z",
+        author: { displayName: "Alice" },
+      },
+    };
+    contrib?.parse?.(
+      [
+        {
+          results: [
+            {
+              value_json: JSON.stringify({
+                enabledOnPosts: true,
+                enabledOnPages: false,
+                template: "<p>Notice for {post.title}</p>",
+              }),
+            },
+          ],
+        } as never,
+      ],
+      state,
+    );
+
+    const html = harness.renderAfterProse({
+      mode: "entry",
+      url: new URL("https://blog.example.com/post/hello"),
+      site: {
+        siteName: "Demo Blog",
+        locale: "en",
+        defaultLocale: "en",
+      },
+      model: state,
+      renderIsland: () => null,
+      config: {},
+    });
+
+    expect(html).toBe(
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><p>Notice for Hello</p></aside>`,
+    );
+  });
+
   it("gates rendering cleanly between enabledOnPosts and enabledOnPages", () => {
     const harness = setupSsrHarness();
     const baseCtx = {
