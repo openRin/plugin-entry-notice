@@ -1,7 +1,4 @@
 import { buildLocalizedPath, normalizeLocaleTag } from "@openrin/i18n/routing";
-import { sanitizeNoticeHtml } from "./sanitize-notice-html.ts";
-
-export { sanitizeNoticeHtml };
 
 export type EntryNoticeVariableKey =
   | "site.name"
@@ -42,41 +39,17 @@ export const ENTRY_NOTICE_VARIABLES: readonly EntryNoticeVariableMeta[] = [
 
 const VAR_TOKEN_RE = /\{\{\s*([a-zA-Z][a-zA-Z0-9.]*)\s*\}\}|\{\s*([a-zA-Z][a-zA-Z0-9.]*)\s*\}/g;
 const RAW_HTML_TAG_RE =
-  /<\s*(?:!doctype|html|div|section|footer|nav|header|main|article|aside|p|span|a|img|svg|style|script|iframe|object|embed|applet|noscript|template|foreignobject|textarea|form|meta|link|base|ul|ol|li|table|thead|tbody|tr|th|td|dl|dt|dd|blockquote|pre|code|strong|em|b|i|small|sup|sub|h[1-6]|br|hr|figure|figcaption)\b/i;
+  /<\s*(?:!doctype|html|div|section|footer|nav|header|main|article|aside|p|span|a|img|svg|style|script|iframe|object|embed|applet|noscript|template|foreignobject|textarea|form|button|meta|link|base|ul|ol|li|table|thead|tbody|tr|th|td|dl|dt|dd|blockquote|pre|code|strong|em|b|i|small|sup|sub|h[1-6]|br|hr|figure|figcaption)\b/i;
 const SAFE_LINK_HREF_RE = /^(?:https?:\/\/|\/(?!\/)|mailto:)/i;
+const UNSAFE_URL_SCHEME_RE = /^(?:javascript|vbscript|data):/i;
 
 export function hasRawHtmlNoticeTemplate(template: string): boolean {
   return RAW_HTML_TAG_RE.test(template);
 }
 
-export function maskNoticePlaceholders(template: string): {
-  masked: string;
-  prefix: string;
-  placeholders: string[];
-} {
-  let prefix: string;
-  do {
-    prefix = `__RIN_NOTICE_PH_${crypto.randomUUID().replace(/-/g, "")}_`;
-  } while (template.includes(prefix));
-  const placeholders: string[] = [];
-  const masked = template.replace(VAR_TOKEN_RE, (match) => {
-    const idx = placeholders.push(match) - 1;
-    return `${prefix}${idx}__`;
-  });
-  return { masked, prefix, placeholders };
-}
-
-export function restoreNoticePlaceholders(
-  html: string,
-  prefix: string,
-  placeholders: readonly string[],
-): string {
-  if (placeholders.length === 0) return html;
-  const restoreRe = new RegExp(`${prefix}(\\d+)__`, "g");
-  return html.replace(restoreRe, (_, idxStr: string) => {
-    const idx = Number(idxStr);
-    return placeholders[idx] ?? "";
-  });
+function safeDynamicUrl(raw: string): string {
+  const compact = raw.replace(/[\s\u0000-\u001f\u007f]+/g, "");
+  return UNSAFE_URL_SCHEME_RE.test(compact) ? "" : raw;
 }
 
 export function escapeHtml(value: string): string {
@@ -117,10 +90,10 @@ export function buildEntryCanonicalUrl(options: {
 function resolveVariableMap(ctx: EntryNoticeTemplateContext): Record<EntryNoticeVariableKey, string> {
   return {
     "site.name": ctx.siteName,
-    "site.url": ctx.siteUrl,
+    "site.url": safeDynamicUrl(ctx.siteUrl),
     "site.description": ctx.siteDescription,
     "post.title": ctx.postTitle,
-    "post.url": ctx.postUrl,
+    "post.url": safeDynamicUrl(ctx.postUrl),
     "post.author": ctx.postAuthor,
     "post.publishedAt": ctx.postPublishedAt,
     "post.updatedAt": ctx.postUpdatedAt,
@@ -176,7 +149,7 @@ export function renderEntryNoticeHtml(template: string, context: EntryNoticeTemp
   const trimmed = template.trim();
   if (!trimmed) return "";
   if (hasRawHtmlNoticeTemplate(trimmed)) {
-    return sanitizeNoticeHtml(substituteNoticeVariables(trimmed, context));
+    return substituteNoticeVariables(trimmed, context);
   }
   const values = resolveVariableMap(context);
   return trimmed

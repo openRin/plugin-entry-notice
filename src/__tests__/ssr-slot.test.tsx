@@ -253,28 +253,34 @@ describe("entryNoticeSsrPlugin", () => {
     );
   });
 
-  it("sanitizes stored raw HTML templates as defense-in-depth during SSR rendering", () => {
+  it("preserves site-owner template HTML during SSR while escaping dynamic entry and site variables", () => {
     const harness = setupSsrHarness();
     const html = harness.renderAfterProse({
       mode: "entry",
       url: new URL("https://blog.example.com/post/demo"),
-      site: { siteName: "Demo", locale: "zh-CN", defaultLocale: "en" },
+      site: { siteName: `Demo <img src=x onerror=alert(1)>`, locale: "zh-CN", defaultLocale: "en" },
       renderIsland: () => null,
       config: {},
       model: {
-        entry: { slug: "demo", type: "post", title: "Safe", updatedAt: "2026-04-01" },
+        entry: {
+          slug: "demo",
+          type: "post",
+          title: `<script>alert("title")</script>`,
+          updatedAt: "2026-04-01",
+          author: { displayName: `<b>Alice</b>` },
+        },
         extras: {
           entryNotice: {
             enabledOnPosts: true,
             enabledOnPages: false,
-            template: `<div onclick="alert(1)"><script>alert(1)</script><iframe src="https://evil.com"></iframe><a href="{post.url}">{post.title}</a></div>`,
+            template: `<style>.n{color:inherit}</style><div class="n" style="background:url(https://cdn.example.com/bg.png)"><svg><animate attributeName="opacity" values="0;1" dur="1s" /></svg><a href="{post.url}">{post.title}</a><span>{post.author}</span><em>{site.name}</em><button type="button" onclick="copy()">Copy</button></div>`,
           },
         },
       },
     });
 
     expect(html).toBe(
-      `<aside class="rin-entry-notice" data-rin-entry-notice=""><div><a href="https://blog.example.com/zh-cn/post/demo">Safe</a></div></aside>`,
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><style>.n{color:inherit}</style><div class="n" style="background:url(https://cdn.example.com/bg.png)"><svg><animate attributeName="opacity" values="0;1" dur="1s" /></svg><a href="https://blog.example.com/zh-cn/post/demo">&lt;script&gt;alert(&quot;title&quot;)&lt;/script&gt;</a><span>&lt;b&gt;Alice&lt;/b&gt;</span><em>Demo &lt;img src=x onerror=alert(1)&gt;</em><button type="button" onclick="copy()">Copy</button></div></aside>`,
     );
   });
 

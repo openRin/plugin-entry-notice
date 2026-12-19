@@ -38,23 +38,31 @@ describe("render-notice", () => {
     const xssCtx: EntryNoticeTemplateContext = {
       ...BASE_CTX,
       siteName: `Site & "Quotes" <img src=x onerror=alert(1)>`,
+      siteDescription: `<svg onload=alert(1)>Desc</svg>`,
       postTitle: `<script>alert("xss")</script>'`,
       postAuthor: `<b>Bob</b>`,
+      postUrl: `https://blog.example.com/post/x" onclick="alert(1)`,
     };
 
     const html = renderEntryNoticeHtml(
-      `<div data-title="{post.title}"><p>{site.name} - {{post.title}} by {post.author}</p></div>`,
+      `<div data-title="{post.title}" data-desc="{site.description}"><a href="{{post.url}}">{site.name} - {{post.title}} by {post.author}</a></div>`,
       xssCtx,
     );
 
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img ");
+    expect(html).not.toContain("<svg ");
     expect(html).not.toContain("<b>Bob</b>");
+    expect(html).not.toContain(`onclick="alert(1)`);
     expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;&#39;");
+    expect(html).toContain("&lt;svg onload=alert(1)&gt;Desc&lt;/svg&gt;");
     expect(html).toContain(
       "Site &amp; &quot;Quotes&quot; &lt;img src=x onerror=alert(1)&gt;",
     );
     expect(html).toContain("&lt;b&gt;Bob&lt;/b&gt;");
+    expect(html).toContain(
+      `href="https://blog.example.com/post/x&quot; onclick=&quot;alert(1)"`,
+    );
   });
 
   it("HTML-escapes XSS payloads and renders safe links/formatting in Markdown templates", () => {
@@ -79,86 +87,65 @@ describe("render-notice", () => {
     expect(html).not.toContain(`href="javascript:`);
   });
 
-  it("strips dangerous tags, event handlers, and unsafe URLs from raw HTML templates", () => {
-    const cases: Array<[string, string]> = [
-      [`<script>alert(1)</script>`, ""],
-      [`<div><script>alert(1)</script><p>Safe</p></div>`, "<div><p>Safe</p></div>"],
-      [`<scr<script>ipt>alert(1)</scr</script>ipt>`, "&lt;script>"],
-      [`<iframe src="https://evil.com"></iframe><p>Safe</p>`, "<p>Safe</p>"],
-      [`<iframe src="javascript:alert(1)" /><span>ok</span>`, "<span>ok</span>"],
-      [`<object data="https://evil.com/x.swf">fallback</object><p>Safe</p>`, "<p>Safe</p>"],
-      [`<embed src="https://evil.com/x.swf"><p>Safe</p>`, "<p>Safe</p>"],
-      [`<style>body{display:none}</style><p>Safe</p>`, "<p>Safe</p>"],
-      [`<div>hi</div><!-- comment -->`, "<div>hi</div>"],
-      [`<p>ok</p><script>unclosed`, "<p>ok</p>"],
-      [`<img src="https://example.com/a.png" onerror="alert(1)">`, `<img src="https://example.com/a.png">`],
-      [`<img src='https://example.com/a.png' ONERROR='alert(1)'>`, `<img src='https://example.com/a.png'>`],
-      [`<img src=https://example.com/a.png onerror=alert(1)>`, `<img src=https://example.com/a.png>`],
-      [`<img/src="https://example.com/a.png"/onerror="alert(1)">`, `<img src="https://example.com/a.png">`],
-      [`<img src=x/>`, `<img src=x />`],
-      [`<div onclick = "alert(1)" onmouseover=alert(2)>Click</div>`, "<div>Click</div>"],
-      [`<svg onload=alert(1)><animate onbegin=alert(2)></svg>`, "<svg></svg>"],
-      [`<svg><set attributeName="href" to="javascript:alert(1)"></svg>`, "<svg></svg>"],
-      [`<svg><set attributeName="href" to="javascript:alert(1)"></set></svg><p>Safe</p>`, "<svg></svg><p>Safe</p>"],
-      [`<svg><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1s" /><animateMotion path="M0,0 L10,10" dur="1s" />ok</svg>`, "<svg>ok</svg>"],
-      [`<a href="javascript:alert(1)">bad</a>`, "<a>bad</a>"],
-      [`<a href='JAVASCRIPT:alert(1)'>bad</a>`, "<a>bad</a>"],
-      [`<a href=javascript:alert(1)>bad</a>`, "<a>bad</a>"],
-      [`<a href="  java&#x09;script:alert(1)">bad</a>`, "<a>bad</a>"],
-      [
-        `<a href="&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;alert(1)">bad</a>`,
-        "<a>bad</a>",
-      ],
-      [`<a href="java&amp;#x09;script:alert(1)">bad</a>`, "<a>bad</a>"],
-      [`<a href="java&tab;script&colon;alert(1)">bad</a>`, "<a>bad</a>"],
-      [`<a href="vbscript:msgbox(1)">bad</a>`, "<a>bad</a>"],
-      [`<a href="data:text/html,<script>alert(1)</script>">bad</a>`, "<a>bad</a>"],
-      [
-        `<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">bad</a>`,
-        "<a>bad</a>",
-      ],
-      [
-        `<form action="javascript:alert(1)"><button formaction="javascript:alert(1)">Go</button></form>`,
-        "<form><button>Go</button></form>",
-      ],
-      [`<img src="data:image/svg+xml,<svg onload=alert(1)>">`, "<img>"],
-      [`<p style="background:url(javascript:alert(1))">x</p>`, "<p>x</p>"],
-      [`<p style="background:\\75 rl(javascript:alert(1))">x</p>`, "<p>x</p>"],
-      [`<p style="background:u\\72 l('j\\61 vascript:alert(1)')">x</p>`, "<p>x</p>"],
-      [`<p style="background:&#92;75rl(javascript:alert(1))">x</p>`, "<p>x</p>"],
-      [`<p style="width:e\\78 pression(alert(1))">x</p>`, "<p>x</p>"],
-      [`<p style="width:expression(alert(1))">x</p>`, "<p>x</p>"],
-      [`<p style="color: #333; font-size: 0.9em">x</p>`, `<p style="color: #333; font-size: 0.9em">x</p>`],
-      [`<div title="a > b">ok</div>`, `<div title="a > b">ok</div>`],
-      [`<img src=x onerror=alert(1)<>`, "&lt;img src=x onerror=alert(1)<>"],
-      [`<img src="x onerror=alert(1)<>`, `&lt;img src="x onerror=alert(1)<>`],
-      [`<img src=x onerror=alert(1)<script>alert(2)</script>>`, "&lt;img src=x onerror=alert(1)>"],
-      [`<img src=x onerror=alert(1)`, "&lt;img src=x onerror=alert(1)"],
-      [`<div<img src=x onerror=alert(1)>>`, "&lt;div<img src=x>>"],
-    ];
+  it("preserves site-owner HTML, style tags, SVG SMIL animations, buttons, and background url() verbatim", () => {
+    const ownerTemplate = [
+      `<style>.custom-notice { background: url(https://cdn.example.com/bg.png); }</style>`,
+      `<div class="custom-notice" style="background:url(https://cdn.example.com/card.webp)">`,
+      `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"><animate attributeName="r" values="8;10;8" dur="2s" repeatCount="indefinite" /><set attributeName="fill" to="red" begin="click" /></circle></svg>`,
+      `<p><strong>{post.title}</strong> by {{post.author}}</p>`,
+      `<a href="{{post.url}}" target="_blank" rel="noopener noreferrer">Read</a>`,
+      `<button type="button" onclick="navigator.clipboard.writeText(location.href)">Copy</button>`,
+      `</div>`,
+    ].join("");
 
-    for (const [input, expected] of cases) {
-      expect(renderEntryNoticeHtml(input, BASE_CTX)).toBe(expected);
-    }
+    const rendered = renderEntryNoticeHtml(ownerTemplate, {
+      ...BASE_CTX,
+      postTitle: `Safe <script>alert(1)</script>`,
+      postAuthor: `"Alice"`,
+    });
 
-    // Also block unsafe URLs injected through template variables at render time
+    expect(rendered).toContain(`<style>.custom-notice { background: url(https://cdn.example.com/bg.png); }</style>`);
+    expect(rendered).toContain(`style="background:url(https://cdn.example.com/card.webp)"`);
+    expect(rendered).toContain(`<animate attributeName="r" values="8;10;8" dur="2s" repeatCount="indefinite" />`);
+    expect(rendered).toContain(`<set attributeName="fill" to="red" begin="click" />`);
+    expect(rendered).toContain(`<button type="button" onclick="navigator.clipboard.writeText(location.href)">Copy</button>`);
+    expect(rendered).toContain(`<strong>Safe &lt;script&gt;alert(1)&lt;/script&gt;</strong>`);
+    expect(rendered).toContain(`by &quot;Alice&quot;`);
+    expect(rendered).toContain(`<a href="https://blog.example.com/post/hello-openrin" target="_blank" rel="noopener noreferrer">Read</a>`);
+
+    // Standalone custom button template is recognized as raw HTML rather than escaped Markdown
+    const buttonOnly = `<button type="button" onclick="copyNotice()">Copy {post.title}</button>`;
+    expect(renderEntryNoticeHtml(buttonOnly, BASE_CTX)).toBe(
+      `<button type="button" onclick="copyNotice()">Copy Hello OpenRin</button>`,
+    );
+
+    // Block dangerous URI schemes injected through dynamic URL variables
     expect(
       renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
         ...BASE_CTX,
         postUrl: "javascript:alert(1)",
       }),
-    ).toBe("<a>OpenRin Blog</a>");
+    ).toBe(`<a href="">OpenRin Blog</a>`);
+    expect(
+      renderEntryNoticeHtml(`<a href="{{site.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        siteUrl: "  vb\tscript:msgbox(1)",
+      }),
+    ).toBe(`<a href="">OpenRin Blog</a>`);
+    expect(
+      renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        postUrl: "data:text/html,<script>alert(1)</script>",
+      }),
+    ).toBe(`<a href="">OpenRin Blog</a>`);
 
-    // Preserve safe HTML and relative/mailto/hash links
-    const safeHtml =
-      `<div class="notice"><p><strong>{post.title}</strong> ` +
-      `<a href="{{post.url}}" target="_blank" rel="noopener noreferrer">Read</a> ` +
-      `<a href="mailto:hi@example.com">Mail</a> <a href="/about">About</a> <a href="#top">Top</a></p></div>`;
-    expect(renderEntryNoticeHtml(safeHtml, BASE_CTX)).toBe(
-      `<div class="notice"><p><strong>Hello OpenRin</strong> ` +
-        `<a href="https://blog.example.com/post/hello-openrin" target="_blank" rel="noopener noreferrer">Read</a> ` +
-        `<a href="mailto:hi@example.com">Mail</a> <a href="/about">About</a> <a href="#top">Top</a></p></div>`,
-    );
+    // HTML-escape angle brackets inside dynamic URL variables
+    expect(
+      renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        postUrl: `<script>alert(1)</script>`,
+      }),
+    ).toBe(`<a href="&lt;script&gt;alert(1)&lt;/script&gt;">OpenRin Blog</a>`);
   });
 
   it("returns empty string for empty or whitespace templates", () => {

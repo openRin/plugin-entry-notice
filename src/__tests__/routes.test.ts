@@ -169,22 +169,17 @@ describe("entry-notice admin routes", () => {
     expect(tooLongRes.status).toBe(400);
   });
 
-  it("sanitizes raw HTML templates on write while preserving valid placeholders and safe HTML", async () => {
+  it("preserves site-owner raw HTML templates verbatim on write (style, SVG SMIL, buttons, background url)", async () => {
     const { d1, raw } = createSqliteD1();
     const app = createTestApp(d1, "admin");
 
-    const dirtyTemplate = [
-      `<div class="rin-entry-notice-card" onclick="alert(1)">`,
-      `<script>alert("{{post.title}}")</script>`,
-      `<iframe src="https://evil.example/embed"></iframe>`,
-      `<style>body { display: none; }</style>`,
-      `<object data="https://evil.example/obj"></object><embed src="https://evil.example/emb">`,
+    const ownerTemplate = [
+      `<style>.rin-entry-notice-card { background: url(https://cdn.example.com/bg.png); }</style>`,
+      `<div class="rin-entry-notice-card" style="background:url(https://cdn.example.com/card.webp)">`,
+      `<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"><animate attributeName="r" values="4;5;4" dur="2s" repeatCount="indefinite" /><set attributeName="fill" to="blue" begin="click" /></circle></svg>`,
       `<p><strong>{post.title}</strong> by <span>{{post.author}}</span></p>`,
-      `<p><a href="{{url}}">Valid</a> <a href="javascript:{{url}}">Bad1</a> <a href="vbscript:msgbox(1)">Bad2</a> <a href="data:text/html,<script>alert(1)</script>">Bad3</a> <a href="jav&#x09;ascript:alert(1)">Bad4</a></p>`,
-      `<img src="https://example.com/badge.png" onerror="{{post.author}}">`,
-      `<img src=x onerror=alert(1)<>`,
-      `<svg><set attributeName="href" to="javascript:alert(1)"></svg>`,
-      `<p style="background:\\75 rl(javascript:alert(1))">Styled</p>`,
+      `<a href="{{post.url}}">Permalink</a>`,
+      `<button type="button" onclick="navigator.clipboard.writeText(location.href)">Copy</button>`,
       `</div>`,
     ].join("");
 
@@ -195,7 +190,7 @@ describe("entry-notice admin routes", () => {
         body: JSON.stringify({
           enabledOnPosts: true,
           enabledOnPages: false,
-          template: dirtyTemplate,
+          template: ownerTemplate,
         }),
       }),
     );
@@ -207,21 +202,8 @@ describe("entry-notice admin routes", () => {
       .get(ENTRY_NOTICE_SETTING_KEY) as { value_json: string } | null;
     const stored = JSON.parse(storedRow?.value_json ?? "{}") as { template: string };
 
-    expect(saved.template).toBe(stored.template);
-    expect(saved.template).not.toMatch(/<script|<iframe|<style|<object|<embed/i);
-    expect(saved.template).not.toMatch(/onclick|onerror|javascript:|vbscript:|data:text\/html/i);
-    expect(saved.template).toContain(`<div class="rin-entry-notice-card">`);
-    expect(saved.template).toContain(`<strong>{post.title}</strong>`);
-    expect(saved.template).toContain(`<span>{{post.author}}</span>`);
-    expect(saved.template).toContain(`<a href="{{url}}">Valid</a>`);
-    expect(saved.template).toContain(`<a>Bad1</a>`);
-    expect(saved.template).toContain(`<a>Bad2</a>`);
-    expect(saved.template).toContain(`<a>Bad3</a>`);
-    expect(saved.template).toContain(`<a>Bad4</a>`);
-    expect(saved.template).toContain(`<img src="https://example.com/badge.png">`);
-    expect(saved.template).not.toMatch(/<img[^>]*onerror/i);
-    expect(saved.template).not.toMatch(/<set\b/i);
-    expect(saved.template).toContain(`<p>Styled</p>`);
+    expect(saved.template).toBe(ownerTemplate);
+    expect(stored.template).toBe(ownerTemplate);
   });
 
   it("preserves plain Markdown templates without mangling comparison operators on write", async () => {
