@@ -1,11 +1,4 @@
 import { upsertSiteSettingsWithEpochBump } from "@openrin/core";
-import { sanitizeRenderedHtml } from "@openrin/markdown/edge";
-import {
-  hasRawHtmlNoticeTemplate,
-  maskNoticePlaceholders,
-  restoreNoticePlaceholders,
-  sanitizeNoticeHtml,
-} from "../lib/render-notice.ts";
 import {
   DEFAULT_ENTRY_NOTICE_CONFIG,
   ENTRY_NOTICE_SETTING_KEY,
@@ -13,16 +6,6 @@ import {
   normalizeEntryNoticeConfig,
   parseEntryNoticeConfigJson,
 } from "../lib/types.ts";
-
-export async function sanitizeNoticeTemplateForStorage(template: string): Promise<string> {
-  if (!template.trim() || !hasRawHtmlNoticeTemplate(template)) {
-    return template;
-  }
-  const { masked, prefix, placeholders } = maskNoticePlaceholders(template.trim());
-  const sdkSanitized = await sanitizeRenderedHtml(masked);
-  const restored = restoreNoticePlaceholders(sdkSanitized, prefix, placeholders);
-  return sanitizeNoticeHtml(restored);
-}
 
 export async function readEntryNoticeConfig(db: D1Database): Promise<EntryNoticeConfig> {
   try {
@@ -41,16 +24,12 @@ export async function writeEntryNoticeConfig(
   input: EntryNoticeConfig,
 ): Promise<EntryNoticeConfig> {
   const normalized = normalizeEntryNoticeConfig(input);
-  const sanitizedConfig: EntryNoticeConfig = {
-    ...normalized,
-    template: await sanitizeNoticeTemplateForStorage(normalized.template),
-  };
   await upsertSiteSettingsWithEpochBump(db, [
     {
       key: ENTRY_NOTICE_SETTING_KEY,
-      value: sanitizedConfig,
+      value: normalized,
       isPublic: false,
     },
   ]);
-  return sanitizedConfig;
+  return normalized;
 }
