@@ -2,7 +2,10 @@ const DANGEROUS_CONTAINER_TAGS = new Set([
   "script", "style", "iframe", "object", "applet",
   "noscript", "template", "foreignobject", "textarea", "title",
 ]);
-const DANGEROUS_VOID_TAGS = new Set(["embed", "base", "link", "meta"]);
+const DANGEROUS_VOID_TAGS = new Set([
+  "embed", "base", "link", "meta",
+  "set", "animate", "animatetransform", "animatemotion",
+]);
 const URL_ATTRS = new Set([
   "href", "src", "action", "formaction", "xlink:href", "poster",
   "data", "background", "cite", "longdesc", "ping", "profile", "codebase",
@@ -74,12 +77,15 @@ function isSafeNoticeUri(rawValue: string, tagName: string, attrName: string): b
 
 function isSafeInlineStyle(rawStyle: string): boolean {
   const decoded = decodeHtmlEntitiesDeep(rawStyle);
-  if (decoded.includes("<") || decoded.includes(">")) return false;
+  if (decoded.includes("<") || decoded.includes(">") || decoded.includes("\\")) return false;
   const normalized = compactAscii(decoded.replace(/\/\*[\s\S]*?\*\//g, "")).toLowerCase();
   return !UNSAFE_STYLE_RE.test(normalized);
 }
 
-function findOpeningTagEnd(html: string, start: number): { end: number; selfClosing: boolean } {
+function findOpeningTagEnd(
+  html: string,
+  start: number,
+): { end: number; selfClosing: boolean; closed: boolean } {
   let i = start;
   let quote: string | null = null;
   while (i < html.length) {
@@ -91,13 +97,13 @@ function findOpeningTagEnd(html: string, start: number): { end: number; selfClos
     } else if (ch === ">") {
       let back = i - 1;
       while (back >= start && isWs(html.charCodeAt(back))) back -= 1;
-      return { end: i + 1, selfClosing: back >= start && html[back] === "/" };
+      return { end: i + 1, selfClosing: back >= start && html[back] === "/", closed: true };
     } else if (ch === "<") {
-      return { end: i, selfClosing: false };
+      return { end: i, selfClosing: false, closed: false };
     }
     i += 1;
   }
-  return { end: html.length, selfClosing: false };
+  return { end: html.length, selfClosing: false, closed: false };
 }
 
 function findClosingTagEnd(html: string, from: number, tagName: string): number {
@@ -120,9 +126,9 @@ function findClosingTagEnd(html: string, from: number, tagName: string): number 
 
 function sanitizeOpeningTag(html: string, tagStart: number, nameEnd: number, tagName: string) {
   const tagNameLower = tagName.toLowerCase();
-  const { end, selfClosing } = findOpeningTagEnd(html, nameEnd);
-  if (end < html.length && html[end - 1] !== ">") {
-    return { output: html.slice(tagStart, end), nextIndex: end };
+  const { end, selfClosing, closed } = findOpeningTagEnd(html, nameEnd);
+  if (!closed) {
+    return { output: `&lt;${html.slice(tagStart + 1, end)}`, nextIndex: end };
   }
 
   let limit = end > tagStart && html[end - 1] === ">" ? end - 1 : end;
@@ -242,8 +248,8 @@ function sanitizeNoticeHtmlOnce(html: string): string {
     const tagNameLower = tagName.toLowerCase();
 
     if (DANGEROUS_CONTAINER_TAGS.has(tagNameLower)) {
-      const { end, selfClosing } = findOpeningTagEnd(html, nameEnd);
-      i = end < html.length && html[end - 1] !== ">" ? end : selfClosing ? end : findClosingTagEnd(html, end, tagNameLower);
+      const { end, selfClosing, closed } = findOpeningTagEnd(html, nameEnd);
+      i = !closed || selfClosing ? end : findClosingTagEnd(html, end, tagNameLower);
       continue;
     }
     if (DANGEROUS_VOID_TAGS.has(tagNameLower)) {
