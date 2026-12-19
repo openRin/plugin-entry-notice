@@ -188,6 +188,31 @@ describe("entryNoticeSsrPlugin", () => {
     );
   });
 
+  it("sanitizes stored raw HTML templates as defense-in-depth during SSR rendering", () => {
+    const harness = setupSsrHarness();
+    const html = harness.renderAfterProse({
+      mode: "entry",
+      url: new URL("https://blog.example.com/post/demo"),
+      site: { siteName: "Demo", locale: "zh-CN", defaultLocale: "en" },
+      renderIsland: () => null,
+      config: {},
+      model: {
+        entry: { slug: "demo", type: "post", title: "Safe", updatedAt: "2026-04-01" },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: false,
+            template: `<div onclick="alert(1)"><script>alert(1)</script><iframe src="https://evil.com"></iframe><a href="{post.url}">{post.title}</a></div>`,
+          },
+        },
+      },
+    });
+
+    expect(html).toBe(
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><div><a href="https://blog.example.com/zh-cn/post/demo">Safe</a></div></aside>`,
+    );
+  });
+
   it("skips rendering when template is empty or mode is not entry", () => {
     const harness = setupSsrHarness();
     const common = {

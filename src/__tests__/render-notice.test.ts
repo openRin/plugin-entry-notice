@@ -79,6 +79,76 @@ describe("render-notice", () => {
     expect(html).not.toContain(`href="javascript:`);
   });
 
+  it("strips dangerous tags, event handlers, and unsafe URLs from raw HTML templates", () => {
+    const cases: Array<[string, string]> = [
+      [`<script>alert(1)</script>`, ""],
+      [`<div><script>alert(1)</script><p>Safe</p></div>`, "<div><p>Safe</p></div>"],
+      [`<scr<script>ipt>alert(1)</scr</script>ipt>`, ""],
+      [`<iframe src="https://evil.com"></iframe><p>Safe</p>`, "<p>Safe</p>"],
+      [`<iframe src="javascript:alert(1)" /><span>ok</span>`, "<span>ok</span>"],
+      [`<object data="https://evil.com/x.swf">fallback</object><p>Safe</p>`, "<p>Safe</p>"],
+      [`<embed src="https://evil.com/x.swf"><p>Safe</p>`, "<p>Safe</p>"],
+      [`<style>body{display:none}</style><p>Safe</p>`, "<p>Safe</p>"],
+      [`<div>hi</div><!-- comment -->`, "<div>hi</div>"],
+      [`<p>ok</p><script>unclosed`, "<p>ok</p>"],
+      [`<img src="https://example.com/a.png" onerror="alert(1)">`, `<img src="https://example.com/a.png">`],
+      [`<img src='https://example.com/a.png' ONERROR='alert(1)'>`, `<img src='https://example.com/a.png'>`],
+      [`<img src=https://example.com/a.png onerror=alert(1)>`, `<img src=https://example.com/a.png>`],
+      [`<img/src="https://example.com/a.png"/onerror="alert(1)">`, `<img src="https://example.com/a.png">`],
+      [`<img src=x/>`, `<img src=x />`],
+      [`<div onclick = "alert(1)" onmouseover=alert(2)>Click</div>`, "<div>Click</div>"],
+      [`<svg onload=alert(1)><animate onbegin=alert(2)></svg>`, "<svg><animate></svg>"],
+      [`<a href="javascript:alert(1)">bad</a>`, "<a>bad</a>"],
+      [`<a href='JAVASCRIPT:alert(1)'>bad</a>`, "<a>bad</a>"],
+      [`<a href=javascript:alert(1)>bad</a>`, "<a>bad</a>"],
+      [`<a href="  java&#x09;script:alert(1)">bad</a>`, "<a>bad</a>"],
+      [
+        `<a href="&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;&#58;alert(1)">bad</a>`,
+        "<a>bad</a>",
+      ],
+      [`<a href="java&amp;#x09;script:alert(1)">bad</a>`, "<a>bad</a>"],
+      [`<a href="java&tab;script&colon;alert(1)">bad</a>`, "<a>bad</a>"],
+      [`<a href="vbscript:msgbox(1)">bad</a>`, "<a>bad</a>"],
+      [`<a href="data:text/html,<script>alert(1)</script>">bad</a>`, "<a>bad</a>"],
+      [
+        `<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">bad</a>`,
+        "<a>bad</a>",
+      ],
+      [
+        `<form action="javascript:alert(1)"><button formaction="javascript:alert(1)">Go</button></form>`,
+        "<form><button>Go</button></form>",
+      ],
+      [`<img src="data:image/svg+xml,<svg onload=alert(1)>">`, "<img>"],
+      [`<p style="background:url(javascript:alert(1))">x</p>`, "<p>x</p>"],
+      [`<p style="width:expression(alert(1))">x</p>`, "<p>x</p>"],
+      [`<p style="color: #333; font-size: 0.9em">x</p>`, `<p style="color: #333; font-size: 0.9em">x</p>`],
+      [`<div title="a > b">ok</div>`, `<div title="a > b">ok</div>`],
+    ];
+
+    for (const [input, expected] of cases) {
+      expect(renderEntryNoticeHtml(input, BASE_CTX)).toBe(expected);
+    }
+
+    // Also block unsafe URLs injected through template variables at render time
+    expect(
+      renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        postUrl: "javascript:alert(1)",
+      }),
+    ).toBe("<a>OpenRin Blog</a>");
+
+    // Preserve safe HTML and relative/mailto/hash links
+    const safeHtml =
+      `<div class="notice"><p><strong>{post.title}</strong> ` +
+      `<a href="{{post.url}}" target="_blank" rel="noopener noreferrer">Read</a> ` +
+      `<a href="mailto:hi@example.com">Mail</a> <a href="/about">About</a> <a href="#top">Top</a></p></div>`;
+    expect(renderEntryNoticeHtml(safeHtml, BASE_CTX)).toBe(
+      `<div class="notice"><p><strong>Hello OpenRin</strong> ` +
+        `<a href="https://blog.example.com/post/hello-openrin" target="_blank" rel="noopener noreferrer">Read</a> ` +
+        `<a href="mailto:hi@example.com">Mail</a> <a href="/about">About</a> <a href="#top">Top</a></p></div>`,
+    );
+  });
+
   it("returns empty string for empty or whitespace templates", () => {
     expect(renderEntryNoticeHtml("", BASE_CTX)).toBe("");
     expect(renderEntryNoticeHtml("   \n\t  ", BASE_CTX)).toBe("");
@@ -94,6 +164,36 @@ describe("render-notice", () => {
         defaultLocale: "zh-CN",
       }),
     ).toBe("https://blog.example.com/post/hello-world");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        locale: "zh-cn",
+        defaultLocale: "zh-CN",
+      }),
+    ).toBe("https://blog.example.com/post/hello-world");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        locale: "zh-CN",
+        defaultLocale: "en",
+      }),
+    ).toBe("https://blog.example.com/zh-cn/post/hello-world");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "about",
+        type: "page",
+        locale: "zh-TW",
+        defaultLocale: "en",
+      }),
+    ).toBe("https://blog.example.com/zh-tw/about");
 
     expect(
       buildEntryCanonicalUrl({
@@ -114,6 +214,16 @@ describe("render-notice", () => {
         defaultLocale: "zh-CN",
       }),
     ).toBe("https://blog.example.com/ja/post/%E4%BD%A0%E5%A5%BD%20%E4%B8%96%E7%95%8C");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "unlocalized",
+        type: "post",
+        locale: "fr",
+        defaultLocale: "en",
+      }),
+    ).toBe("https://blog.example.com/post/unlocalized");
   });
 
   it("formats ISO timestamps into YYYY-MM-DD", () => {
