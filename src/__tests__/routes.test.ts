@@ -163,4 +163,75 @@ describe("entry-notice admin routes", () => {
     );
     expect(tooLongRes.status).toBe(400);
   });
+
+  it("sanitizes raw HTML templates on write while preserving valid placeholders and safe HTML", async () => {
+    const { d1, raw } = createSqliteD1();
+    const app = createTestApp(d1, "admin");
+
+    const dirtyTemplate = [
+      `<div class="rin-entry-notice-card" onclick="alert(1)">`,
+      `<script>alert("{{post.title}}")</script>`,
+      `<iframe src="https://evil.example/embed"></iframe>`,
+      `<style>body { display: none; }</style>`,
+      `<object data="https://evil.example/obj"></object><embed src="https://evil.example/emb">`,
+      `<p><strong>{post.title}</strong> by <span>{{post.author}}</span></p>`,
+      `<p><a href="{{url}}">Valid</a> <a href="javascript:{{url}}">Bad1</a> <a href="vbscript:msgbox(1)">Bad2</a> <a href="data:text/html,<script>alert(1)</script>">Bad3</a> <a href="jav&#x09;ascript:alert(1)">Bad4</a></p>`,
+      `<img src="https://example.com/badge.png" onerror="{{post.author}}">`,
+      `</div>`,
+    ].join("");
+
+    const putRes = await app.fetch(
+      new Request("http://test/v1/admin/entry-notice", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabledOnPosts: true,
+          enabledOnPages: false,
+          template: dirtyTemplate,
+        }),
+      }),
+    );
+
+    expect(putRes.status).toBe(200);
+    const saved = (await putRes.json()) as { template: string };
+    const storedRow = raw
+      .query("SELECT value_json FROM site_settings WHERE key = ?")
+      .get(ENTRY_NOTICE_SETTING_KEY) as { value_json: string } | null;
+    const stored = JSON.parse(storedRow?.value_json ?? "{}") as { template: string };
+
+    expect(saved.template).toBe(stored.template);
+    expect(saved.template).not.toMatch(/<script|<iframe|<style|<object|<embed/i);
+    expect(saved.template).not.toMatch(/onclick|onerror|javascript:|vbscript:|data:text\/html/i);
+    expect(saved.template).toContain(`<div class="rin-entry-notice-card">`);
+    expect(saved.template).toContain(`<strong>{post.title}</strong>`);
+    expect(saved.template).toContain(`<span>{{post.author}}</span>`);
+    expect(saved.template).toContain(`<a href="{{url}}">Valid</a>`);
+    expect(saved.template).toContain(`<a>Bad1</a>`);
+    expect(saved.template).toContain(`<a>Bad2</a>`);
+    expect(saved.template).toContain(`<a>Bad3</a>`);
+    expect(saved.template).toContain(`<a>Bad4</a>`);
+    expect(saved.template).toContain(`<img src="https://example.com/badge.png">`);
+  });
+
+  it("preserves plain Markdown templates without mangling comparison operators on write", async () => {
+    const { d1 } = createSqliteD1();
+    const app = createTestApp(d1, "admin");
+    const markdown = "**{post.title}** (a < b and c > d)\n\nRead on [{site.name}]({{post.url}})";
+
+    const putRes = await app.fetch(
+      new Request("http://test/v1/admin/entry-notice", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabledOnPosts: true,
+          enabledOnPages: false,
+          template: markdown,
+        }),
+      }),
+    );
+
+    expect(putRes.status).toBe(200);
+    const saved = (await putRes.json()) as { template: string };
+    expect(saved.template).toBe(markdown);
+  });
 });

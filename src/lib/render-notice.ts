@@ -1,3 +1,8 @@
+import { buildLocalizedPath, normalizeLocaleTag } from "@openrin/i18n/routing";
+import { sanitizeNoticeHtml } from "./sanitize-notice-html.ts";
+
+export { sanitizeNoticeHtml };
+
 export type EntryNoticeVariableKey =
   | "site.name"
   | "site.url"
@@ -37,8 +42,42 @@ export const ENTRY_NOTICE_VARIABLES: readonly EntryNoticeVariableMeta[] = [
 
 const VAR_TOKEN_RE = /\{\{\s*([a-zA-Z][a-zA-Z0-9.]*)\s*\}\}|\{\s*([a-zA-Z][a-zA-Z0-9.]*)\s*\}/g;
 const RAW_HTML_TAG_RE =
-  /<\s*(?:!doctype|html|div|section|footer|nav|header|main|article|aside|p|span|a|img|svg|style|ul|ol|li|table|thead|tbody|tr|th|td|dl|dt|dd|blockquote|pre|code|strong|em|b|i|small|sup|sub|h[1-6]|br|hr|figure|figcaption)\b/i;
+  /<\s*(?:!doctype|html|div|section|footer|nav|header|main|article|aside|p|span|a|img|svg|style|script|iframe|object|embed|applet|noscript|template|foreignobject|textarea|form|meta|link|base|ul|ol|li|table|thead|tbody|tr|th|td|dl|dt|dd|blockquote|pre|code|strong|em|b|i|small|sup|sub|h[1-6]|br|hr|figure|figcaption)\b/i;
 const SAFE_LINK_HREF_RE = /^(?:https?:\/\/|\/(?!\/)|mailto:)/i;
+
+export function hasRawHtmlNoticeTemplate(template: string): boolean {
+  return RAW_HTML_TAG_RE.test(template);
+}
+
+export function maskNoticePlaceholders(template: string): {
+  masked: string;
+  prefix: string;
+  placeholders: string[];
+} {
+  let prefix: string;
+  do {
+    prefix = `__RIN_NOTICE_PH_${crypto.randomUUID().replace(/-/g, "")}_`;
+  } while (template.includes(prefix));
+  const placeholders: string[] = [];
+  const masked = template.replace(VAR_TOKEN_RE, (match) => {
+    const idx = placeholders.push(match) - 1;
+    return `${prefix}${idx}__`;
+  });
+  return { masked, prefix, placeholders };
+}
+
+export function restoreNoticePlaceholders(
+  html: string,
+  prefix: string,
+  placeholders: readonly string[],
+): string {
+  if (placeholders.length === 0) return html;
+  const restoreRe = new RegExp(`${prefix}(\\d+)__`, "g");
+  return html.replace(restoreRe, (_, idxStr: string) => {
+    const idx = Number(idxStr);
+    return placeholders[idx] ?? "";
+  });
+}
 
 export function escapeHtml(value: string): string {
   return value
@@ -68,11 +107,11 @@ export function buildEntryCanonicalUrl(options: {
   const cleanOrigin = options.origin.replace(/\/+$/, "");
   const encodedSlug = encodeURIComponent(options.slug);
   const basePath = options.type === "page" ? `/${encodedSlug}` : `/post/${encodedSlug}`;
-  const prefixed =
-    options.locale && options.defaultLocale && options.locale !== options.defaultLocale
-      ? `/${options.locale}${basePath}`
-      : basePath;
-  return `${cleanOrigin}${prefixed}`;
+  const locale = normalizeLocaleTag(options.locale);
+  const defaultLocale = normalizeLocaleTag(options.defaultLocale);
+  const localizedPath =
+    locale && defaultLocale ? buildLocalizedPath(basePath, locale, defaultLocale) : basePath;
+  return `${cleanOrigin}${localizedPath}`;
 }
 
 function resolveVariableMap(ctx: EntryNoticeTemplateContext): Record<EntryNoticeVariableKey, string> {
@@ -136,7 +175,9 @@ function renderInlineMarkdown(text: string, values: Readonly<Record<string, stri
 export function renderEntryNoticeHtml(template: string, context: EntryNoticeTemplateContext): string {
   const trimmed = template.trim();
   if (!trimmed) return "";
-  if (RAW_HTML_TAG_RE.test(trimmed)) return substituteNoticeVariables(trimmed, context);
+  if (hasRawHtmlNoticeTemplate(trimmed)) {
+    return sanitizeNoticeHtml(substituteNoticeVariables(trimmed, context));
+  }
   const values = resolveVariableMap(context);
   return trimmed
     .split(/\r?\n[ \t]*\r?\n+/)
