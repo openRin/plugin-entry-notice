@@ -124,8 +124,13 @@ describe("entry-notice admin routes", () => {
     const savedRow = raw
       .query("SELECT value_json, is_public FROM site_settings WHERE key = ?")
       .get(ENTRY_NOTICE_SETTING_KEY) as { value_json: string; is_public: number } | null;
-    expect(savedRow?.is_public).toBe(1);
+    expect(savedRow?.is_public).toBe(0);
     expect(JSON.parse(savedRow?.value_json ?? "{}")).toEqual(payload);
+
+    const publicRows = raw
+      .query("SELECT key FROM site_settings WHERE is_public = 1")
+      .all() as Array<{ key: string }>;
+    expect(publicRows.some((row) => row.key === ENTRY_NOTICE_SETTING_KEY)).toBe(false);
 
     const epochRow = raw
       .query("SELECT value_json FROM site_settings WHERE key = 'cache.epoch'")

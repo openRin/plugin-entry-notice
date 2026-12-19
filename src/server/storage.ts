@@ -49,7 +49,7 @@ export async function writeEntryNoticeConfig(
     {
       key: ENTRY_NOTICE_SETTING_KEY,
       value: sanitizedConfig,
-      isPublic: true,
+      isPublic: false,
     },
   ]);
   return sanitizedConfig;
