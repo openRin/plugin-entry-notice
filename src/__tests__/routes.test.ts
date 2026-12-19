@@ -182,6 +182,9 @@ describe("entry-notice admin routes", () => {
       `<p><strong>{post.title}</strong> by <span>{{post.author}}</span></p>`,
       `<p><a href="{{url}}">Valid</a> <a href="javascript:{{url}}">Bad1</a> <a href="vbscript:msgbox(1)">Bad2</a> <a href="data:text/html,<script>alert(1)</script>">Bad3</a> <a href="jav&#x09;ascript:alert(1)">Bad4</a></p>`,
       `<img src="https://example.com/badge.png" onerror="{{post.author}}">`,
+      `<img src=x onerror=alert(1)<>`,
+      `<svg><set attributeName="href" to="javascript:alert(1)"></svg>`,
+      `<p style="background:\\75 rl(javascript:alert(1))">Styled</p>`,
       `</div>`,
     ].join("");
 
@@ -216,6 +219,9 @@ describe("entry-notice admin routes", () => {
     expect(saved.template).toContain(`<a>Bad3</a>`);
     expect(saved.template).toContain(`<a>Bad4</a>`);
     expect(saved.template).toContain(`<img src="https://example.com/badge.png">`);
+    expect(saved.template).not.toMatch(/<img[^>]*onerror/i);
+    expect(saved.template).not.toMatch(/<set\b/i);
+    expect(saved.template).toContain(`<p>Styled</p>`);
   });
 
   it("preserves plain Markdown templates without mangling comparison operators on write", async () => {
