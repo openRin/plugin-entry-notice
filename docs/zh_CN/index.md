@@ -2,6 +2,12 @@
 
 `entry-notice`（`@openrin/plugin-entry-notice`）是 OpenRin 官方独立插件，用于在文章详情页和/或独立页面正文末尾渲染可自定义的版权、转载或内容声明。支持原生 HTML（含内联 CSS）与简洁 Markdown 两种模板格式，内置 8 个自动转义防 XSS 的模板变量，无需任何数据库迁移。
 
+## 界面预览
+
+![文章正文末尾渲染的转载与版权声明卡片效果](/screenshots/plugin-entry-notice-public.webp)
+
+![文章内容声明后台模板编辑器、变量快捷胶囊与实时沙箱预览](/screenshots/plugin-entry-notice-admin.webp)
+
 ## 安装与配置
 
 ### 1. 安装插件

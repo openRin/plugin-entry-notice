@@ -2,6 +2,12 @@
 
 `entry-notice` (`@openrin/plugin-entry-notice`) is an official standalone OpenRin plugin that renders a customizable copyright, license, or attribution notice below posts and/or standalone pages. It supports both HTML (with inline CSS) and clean Markdown templates, provides 8 HTML-escaped template variables to prevent XSS, and requires zero database migrations.
 
+## Preview
+
+![Rendered copyright and attribution notice card below article prose](/screenshots/plugin-entry-notice-public.webp)
+
+![Entry Notice admin template editor with variable pills and live sandboxed preview](/screenshots/plugin-entry-notice-admin.webp)
+
 ## Installation & Configuration
 
 ### 1. Install the Plugin

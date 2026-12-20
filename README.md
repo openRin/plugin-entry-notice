@@ -10,6 +10,12 @@ Official standalone OpenRin plugin for displaying customizable content, copyrigh
 - **Zero-Migration Storage & Zero-RTT SSR**: Stores configuration in `site_settings` (`entryNotice.config`), piggybacks on the entry detail page's D1 batch via `ssr.extendPageBatch("entry")`, and renders into the `entry:after-prose` SSR slot.
 - **Cohesive Site Settings Card**: Integrates directly into **Admin -> Settings** (`settings:sections`) with clickable cursor-inserting variable pills, one-click default template loading, and a theme-synced `<iframe sandbox="">` live preview.
 
+## Preview
+
+<a href="https://docs.openrin.org/screenshots/plugin-entry-notice-public.webp"><img src="https://docs.openrin.org/screenshots/plugin-entry-notice-public-1440w.webp" alt="Rendered copyright and attribution notice card below article prose" /></a>
+
+<a href="https://docs.openrin.org/screenshots/plugin-entry-notice-admin.webp"><img src="https://docs.openrin.org/screenshots/plugin-entry-notice-admin-1440w.webp" alt="Entry Notice admin template editor with variable pills and live sandboxed preview" /></a>
+
 ## Installation
 
 Add to `RIN_PLUGINS` in your OpenRin app deployment environment:
