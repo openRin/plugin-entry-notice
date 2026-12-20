@@ -86,49 +86,53 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
     );
 
     ctx.onDispose(
-      ssr.addSlot("entry:after-prose", ({ mode, url, site, model, config }) => {
-        if (mode !== "entry") return null;
+      ssr.addSlot(
+        "entry:after-prose",
+        ({ mode, url, site, model, config }) => {
+          if (mode !== "entry") return null;
 
-        const entry = model.entry as SsrEntryShape | undefined;
-        if (!entry || typeof entry.slug !== "string") return null;
+          const entry = model.entry as SsrEntryShape | undefined;
+          if (!entry || typeof entry.slug !== "string") return null;
 
-        const siteView = site as SsrSiteShape;
-        const noticeConfig = resolveNoticeConfigFromSlot(model, siteView, config);
-        const entryType: "post" | "page" = entry.type === "page" ? "page" : "post";
-        const enabled =
-          entryType === "page" ? noticeConfig.enabledOnPages : noticeConfig.enabledOnPosts;
-        if (!enabled || !noticeConfig.template.trim()) return null;
+          const siteView = site as SsrSiteShape;
+          const noticeConfig = resolveNoticeConfigFromSlot(model, siteView, config);
+          const entryType: "post" | "page" = entry.type === "page" ? "page" : "post";
+          const enabled =
+            entryType === "page" ? noticeConfig.enabledOnPages : noticeConfig.enabledOnPosts;
+          if (!enabled || !noticeConfig.template.trim()) return null;
 
-        const postUrl = buildEntryCanonicalUrl({
-          origin: url.origin,
-          slug: entry.slug,
-          type: entryType,
-          locale: siteView.locale,
-          defaultLocale: siteView.defaultLocale,
-        });
+          const postUrl = buildEntryCanonicalUrl({
+            origin: url.origin,
+            slug: entry.slug,
+            type: entryType,
+            locale: siteView.locale,
+            defaultLocale: siteView.defaultLocale,
+          });
 
-        const publishedAt = formatNoticeDate(entry.publishedAt ?? entry.updatedAt);
-        const updatedAt = formatNoticeDate(entry.updatedAt ?? entry.publishedAt);
-        const renderedHtml = renderEntryNoticeHtml(noticeConfig.template, {
-          siteName: typeof siteView.siteName === "string" ? siteView.siteName : "",
-          siteUrl: url.origin,
-          siteDescription:
-            typeof siteView.siteDescription === "string" ? siteView.siteDescription : "",
-          postTitle: typeof entry.title === "string" ? entry.title : "",
-          postUrl,
-          postAuthor: entry.author?.displayName ?? entry.author?.username ?? "",
-          postPublishedAt: publishedAt,
-          postUpdatedAt: updatedAt,
-        });
+          const publishedAt = formatNoticeDate(entry.publishedAt ?? entry.updatedAt);
+          const updatedAt = formatNoticeDate(entry.updatedAt ?? entry.publishedAt);
+          const renderedHtml = renderEntryNoticeHtml(noticeConfig.template, {
+            siteName: typeof siteView.siteName === "string" ? siteView.siteName : "",
+            siteUrl: url.origin,
+            siteDescription:
+              typeof siteView.siteDescription === "string" ? siteView.siteDescription : "",
+            postTitle: typeof entry.title === "string" ? entry.title : "",
+            postUrl,
+            postAuthor: entry.author?.displayName ?? entry.author?.username ?? "",
+            postPublishedAt: publishedAt,
+            postUpdatedAt: updatedAt,
+          });
 
-        if (!renderedHtml) return null;
+          if (!renderedHtml) return null;
 
-        return (
-          <aside class="rin-entry-notice" data-rin-entry-notice="">
-            <RawHtml html={renderedHtml} />
-          </aside>
-        );
-      }),
+          return (
+            <aside class="rin-entry-notice" data-rin-entry-notice="">
+              <RawHtml html={renderedHtml} />
+            </aside>
+          );
+        },
+        { order: 50 },
+      ),
     );
   },
 });

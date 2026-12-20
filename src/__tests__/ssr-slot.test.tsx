@@ -10,14 +10,14 @@ import { ENTRY_NOTICE_EXTRAS_KEY, ENTRY_NOTICE_SETTING_KEY } from "../lib/types.
 import { entryNoticeSsrPlugin } from "../ssr.tsx";
 
 function setupSsrHarness() {
-  const slots = new Map<string, SsrSlotProvider[]>();
+  const slots = new Map<string, Array<{ provider: SsrSlotProvider; options?: { order?: number } }>>();
   const batchContributors = new Map<string, SsrPageBatchContributor[]>();
 
   const registry: SsrRegistryService = {
     addPage: () => () => {},
-    addSlot(slot, provider) {
+    addSlot(slot, provider, options) {
       const list = slots.get(slot) ?? [];
-      list.push(provider);
+      list.push({ provider, options });
       slots.set(slot, list);
       return () => {};
     },
@@ -38,11 +38,14 @@ function setupSsrHarness() {
 
   return {
     renderAfterProse(ctx: Parameters<SsrSlotProvider>[0]): string | null {
-      const providers = slots.get("entry:after-prose") ?? [];
-      expect(providers.length).toBe(1);
-      const node = providers[0]!(ctx) as SsrNode | null;
+      const entries = slots.get("entry:after-prose") ?? [];
+      expect(entries.length).toBe(1);
+      const node = entries[0]!.provider(ctx) as SsrNode | null;
       if (node === null || node === undefined) return null;
       return renderNode(node);
+    },
+    getSlotOrder(slot: string): number | undefined {
+      return slots.get(slot)?.[0]?.options?.order;
     },
     getEntryBatchContributors(): SsrPageBatchContributor[] {
       return batchContributors.get("entry") ?? [];
@@ -51,6 +54,10 @@ function setupSsrHarness() {
 }
 
 describe("entryNoticeSsrPlugin", () => {
+  it("registers entry:after-prose with order 50 so it renders after higher-priority panels", () => {
+    const harness = setupSsrHarness();
+    expect(harness.getSlotOrder("entry:after-prose")).toBe(50);
+  });
   it("registers an entry page batch contributor that parses entryNotice.config into state.extras", () => {
     const harness = setupSsrHarness();
     const contributors = harness.getEntryBatchContributors();
