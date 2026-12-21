@@ -2,10 +2,12 @@
 import { resolveEffectiveTimeZone } from "@openrin/contracts/lite";
 import { normalizeLocaleTag } from "@openrin/i18n/routing";
 import { RawHtml } from "@openrin/jsx";
+import { sanitizeRenderedHtml } from "@openrin/markdown/browser";
 import { defineSsrPlugin, type SsrRegistryService } from "@openrin/plugin-kernel/ssr";
 import {
   buildEntryCanonicalUrl,
   formatNoticeDate,
+  hasRawHtmlNoticeTemplate,
   renderEntryNoticeHtml,
 } from "./lib/render-notice.ts";
 import {
@@ -121,7 +123,7 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
           const timeZone = resolveEffectiveTimeZone(siteView.timezone, effectiveLocale);
           const publishedAt = formatNoticeDate(entry.publishedAt ?? entry.updatedAt, timeZone);
           const updatedAt = formatNoticeDate(entry.updatedAt ?? entry.publishedAt, timeZone);
-          const renderedHtml = renderEntryNoticeHtml(noticeConfig.template, {
+          const rawRenderedHtml = renderEntryNoticeHtml(noticeConfig.template, {
             siteName: typeof siteView.siteName === "string" ? siteView.siteName : "",
             siteUrl: url.origin,
             siteDescription:
@@ -133,11 +135,14 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
             postUpdatedAt: updatedAt,
           });
 
-          if (!renderedHtml) return null;
+          if (!rawRenderedHtml) return null;
+          const safeHtml = hasRawHtmlNoticeTemplate(noticeConfig.template)
+            ? sanitizeRenderedHtml(rawRenderedHtml)
+            : rawRenderedHtml;
 
           return (
             <aside class="rin-entry-notice" data-rin-entry-notice="">
-              <RawHtml html={renderedHtml} />
+              <RawHtml html={safeHtml} />
             </aside>
           );
         },

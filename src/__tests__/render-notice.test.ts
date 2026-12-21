@@ -143,13 +143,25 @@ describe("render-notice", () => {
       }),
     ).toBe(`<a href="">OpenRin Blog</a>`);
 
-    // HTML-escape angle brackets inside dynamic URL variables
+    // Reject non-allowlisted dynamic URL variables (strict http/https/single-slash allowlist)
     expect(
       renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
         ...BASE_CTX,
         postUrl: `<script>alert(1)</script>`,
       }),
-    ).toBe(`<a href="&lt;script&gt;alert(1)&lt;/script&gt;">OpenRin Blog</a>`);
+    ).toBe(`<a href="">OpenRin Blog</a>`);
+    expect(
+      renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        postUrl: `//evil.example/phish`,
+      }),
+    ).toBe(`<a href="">OpenRin Blog</a>`);
+    expect(
+      renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
+        ...BASE_CTX,
+        postUrl: `https://user:pass@example.com/secret`,
+      }),
+    ).toBe(`<a href="">OpenRin Blog</a>`);
   });
 
   it("returns empty string for empty or whitespace templates", () => {

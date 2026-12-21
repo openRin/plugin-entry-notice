@@ -87,8 +87,23 @@ function stripWhitespaceAndControlChars(raw: string): string {
 }
 
 function safeDynamicUrl(raw: string): string {
-  const compact = stripWhitespaceAndControlChars(raw);
-  return UNSAFE_URL_SCHEME_RE.test(compact) ? "" : raw;
+  const trimmed = raw.trim();
+  const compact = stripWhitespaceAndControlChars(trimmed);
+  if (!compact || UNSAFE_URL_SCHEME_RE.test(compact)) return "";
+  if (compact.startsWith("/") && !compact.startsWith("//")) return trimmed;
+  try {
+    const parsed = new URL(compact);
+    if (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return trimmed;
+    }
+  } catch {
+    return "";
+  }
+  return "";
 }
 
 export function escapeHtml(value: string): string {
