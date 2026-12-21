@@ -10,7 +10,10 @@ import { ENTRY_NOTICE_EXTRAS_KEY, ENTRY_NOTICE_SETTING_KEY } from "../lib/types.
 import { entryNoticeSsrPlugin } from "../ssr.tsx";
 
 function setupSsrHarness() {
-  const slots = new Map<string, Array<{ provider: SsrSlotProvider; options?: { order?: number } }>>();
+  const slots = new Map<
+    string,
+    Array<{ provider: SsrSlotProvider; options?: { order?: number } }>
+  >();
   const batchContributors = new Map<string, SsrPageBatchContributor[]>();
 
   const registry: SsrRegistryService = {

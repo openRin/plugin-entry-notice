@@ -17,16 +17,12 @@ export function createEntryNoticeRoutes() {
     return c.json(config);
   });
 
-  app.put(
-    "/",
-    validateJson(EntryNoticeConfigSchema, "entryNotice.invalidPayload"),
-    async (c) => {
-      const input = c.req.valid<EntryNoticeConfigInput>("json");
-      const saved = await writeEntryNoticeConfig(c.get("rawDb"), input);
-      setCacheScope(c, "full");
-      return c.json(saved);
-    },
-  );
+  app.put("/", validateJson(EntryNoticeConfigSchema, "entryNotice.invalidPayload"), async (c) => {
+    const input = c.req.valid<EntryNoticeConfigInput>("json");
+    const saved = await writeEntryNoticeConfig(c.get("rawDb"), input);
+    setCacheScope(c, "full");
+    return c.json(saved);
+  });
 
   return app;
 }

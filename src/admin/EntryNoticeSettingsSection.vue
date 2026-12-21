@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import type { SettingsFormState } from "@openrin/admin-runtime";
 import { AdminSectionCard } from "@openrin/admin-ui";
-import {
-  RinBadge,
-  RinButton,
-  RinCheckbox,
-  RinColumn,
-  RinRow,
-  RinTextarea,
-} from "@openrin/ui";
+import { RinBadge, RinButton, RinCheckbox, RinColumn, RinRow, RinTextarea } from "@openrin/ui";
 import { FileText, ScrollText } from "lucide-vue-next";
 import { ref } from "vue";
 import type { EntryNoticeTranslationKey } from "../i18n/index.ts";

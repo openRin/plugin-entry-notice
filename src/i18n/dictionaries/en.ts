@@ -22,7 +22,7 @@ export const entryNoticeAdmin = {
     previewLabel: "Live preview",
     previewHint: "Rendered in an isolated sandbox using sample post values",
     previewTitle: "Entry notice live preview",
-    previewEmpty: "Enter a template above or click \"Load default template\" to preview.",
+    previewEmpty: 'Enter a template above or click "Load default template" to preview.',
     varSiteName: "Site name",
     varSiteUrl: "Site origin URL",
     varSiteDescription: "Site description",

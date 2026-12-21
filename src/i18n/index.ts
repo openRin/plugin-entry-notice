@@ -8,11 +8,7 @@ type _ExactZhCNAdmin = AssertExactDictionary<typeof enAdmin, typeof zhCNAdmin>;
 type _ExactZhTWAdmin = AssertExactDictionary<typeof enAdmin, typeof zhTWAdmin>;
 type _ExactJaAdmin = AssertExactDictionary<typeof enAdmin, typeof jaAdmin>;
 
-export type _EntryNoticeAdminParityChecked = [
-  _ExactZhCNAdmin,
-  _ExactZhTWAdmin,
-  _ExactJaAdmin,
-];
+export type _EntryNoticeAdminParityChecked = [_ExactZhCNAdmin, _ExactZhTWAdmin, _ExactJaAdmin];
 
 export type EntryNoticeTranslationKey = FlattenDictionaryKeys<typeof enAdmin>;
 

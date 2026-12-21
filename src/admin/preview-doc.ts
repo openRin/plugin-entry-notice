@@ -55,10 +55,7 @@ export function readPreviewThemeTokens(): PreviewThemeTokens {
   };
 }
 
-export function buildNoticePreviewSrcdoc(
-  renderedHtml: string,
-  tokens: PreviewThemeTokens,
-): string {
+export function buildNoticePreviewSrcdoc(renderedHtml: string, tokens: PreviewThemeTokens): string {
   const colorScheme = tokens.isDark ? "dark" : "light";
   return `<!doctype html>
 <html class="${tokens.isDark ? "dark" : ""}">
