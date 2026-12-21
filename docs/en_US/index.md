@@ -38,10 +38,10 @@ Both single-brace `{var}` and double-brace `{{var}}` syntax are supported. Every
 | `{site.url}` | Site origin URL (e.g., `https://example.com`) |
 | `{site.description}` | Site description |
 | `{post.title}` | Entry title |
-| `{post.url}` | Canonical entry URL (`/post/:slug` for posts, `/:slug` for pages, locale-prefixed for non-default locales) |
+| `{post.url}` | Canonical entry URL (prefers `entry.path` when set, otherwise `/post/:slug` for posts and `/:slug` for pages, locale-prefixed for non-default locales) |
 | `{post.author}` | Author display name |
-| `{post.publishedAt}` | Published date (`YYYY-MM-DD`) |
-| `{post.updatedAt}` | Updated date (`YYYY-MM-DD`) |
+| `{post.publishedAt}` | Published date (`YYYY-MM-DD` in site timezone) |
+| `{post.updatedAt}` | Updated date (`YYYY-MM-DD` in site timezone) |
 
 ### Example Template
 

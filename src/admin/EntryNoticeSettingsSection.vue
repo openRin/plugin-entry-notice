@@ -36,6 +36,7 @@ const VAR_DESC_KEY: Record<EntryNoticeVariableKey, EntryNoticeTranslationKey> = 
 const {
   t,
   loading,
+  loadError,
   saving,
   enabledOnPosts,
   enabledOnPages,
@@ -70,7 +71,7 @@ const {
         type="button"
         variant="secondary"
         size="sm"
-        :disabled="loading || saving"
+        :disabled="loading || saving || loadError"
         @click="loadDefaultTemplate"
       >
         <FileText :size="14" />
@@ -80,7 +81,7 @@ const {
         type="button"
         variant="primary"
         size="sm"
-        :disabled="!isDirty || saving || loading"
+        :disabled="!isDirty || saving || loading || loadError"
         @click="handleSave"
       >
         {{ saving ? t("entryNotice.saving") : t("entryNotice.save") }}
@@ -92,13 +93,13 @@ const {
         <RinCheckbox
           id="entry-notice-posts"
           v-model="enabledOnPosts"
-          :disabled="loading || saving"
+          :disabled="loading || saving || loadError"
           :label="t('entryNotice.enabledOnPosts')"
         />
         <RinCheckbox
           id="entry-notice-pages"
           v-model="enabledOnPages"
-          :disabled="loading || saving"
+          :disabled="loading || saving || loadError"
           :label="t('entryNotice.enabledOnPages')"
         />
       </RinRow>
@@ -113,7 +114,7 @@ const {
             :key="item.key"
             type="button"
             class="entry-notice-var-pill"
-            :disabled="loading || saving"
+            :disabled="loading || saving || loadError"
             :title="t(VAR_DESC_KEY[item.key])"
             @click="insertVariable(item.token)"
           >
@@ -129,7 +130,7 @@ const {
           :label="t('entryNotice.templateLabel')"
           :placeholder="t('entryNotice.templatePlaceholder')"
           :rows="8"
-          :disabled="loading || saving"
+          :disabled="loading || saving || loadError"
         />
         <div class="entry-notice-char-count">
           <span class="rin-text" data-size="xs" data-tone="muted">
@@ -194,6 +195,12 @@ const {
   &:hover:not(:disabled) {
     border-color: var(--rin-accent);
     background: var(--rin-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rin-accent);
+    outline-offset: 2px;
+    border-color: var(--rin-accent);
   }
 
   &:disabled {

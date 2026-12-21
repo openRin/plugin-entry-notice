@@ -100,38 +100,88 @@ export function buildNoticePreviewSrcdoc(
     color: var(--rin-text);
     text-decoration: underline;
     text-underline-offset: 2px;
-    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+  .rin-entry-notice a:focus-visible,
+  .rin-entry-notice button:focus-visible,
+  .rin-entry-notice [tabindex]:focus-visible {
+    outline: 2px solid var(--rin-accent);
+    outline-offset: 2px;
+    border-radius: var(--rin-radius-sm);
   }
   .rin-entry-notice-card {
-    position: relative;
-    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--rin-border);
     border-radius: var(--rin-radius-lg);
     background: var(--rin-surface-muted);
     overflow: hidden;
   }
+  .rin-entry-notice-card:not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
+    padding: 1rem 1.25rem;
+  }
+  .rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "rows badge";
+    align-items: start;
+    column-gap: 0.75rem;
+  }
   .rin-entry-notice-badge {
-    position: absolute;
-    top: 0;
-    right: 0;
+    grid-area: badge;
+    justify-self: end;
+    align-self: flex-end;
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
     padding: 0.2rem 0.65rem;
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0.02em;
+    line-height: 1.4;
+    white-space: nowrap;
     color: var(--rin-accent-foreground);
     background: var(--rin-accent);
     border-bottom-left-radius: var(--rin-radius-md);
   }
+  .rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) .rin-entry-notice-badge {
+    align-self: start;
+  }
   .rin-entry-notice-rows {
+    grid-area: rows;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    padding-right: 4.5rem;
+    min-width: 0;
+    padding: 1rem 1.25rem;
   }
-  .rin-entry-notice-rows p { margin: 0; word-break: break-word; }
+  .rin-entry-notice-card:has(> .rin-entry-notice-badge) .rin-entry-notice-rows {
+    padding-right: 0;
+  }
+  .rin-entry-notice-rows p { margin: 0; overflow-wrap: anywhere; }
   .rin-entry-notice-rows strong { color: var(--rin-text); font-weight: 600; }
+  @media (max-width: 640px) {
+    .rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "badge"
+        "rows";
+      row-gap: 0;
+    }
+    .rin-entry-notice-card:not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
+      padding: 0.875rem 1rem;
+    }
+    .rin-entry-notice-badge {
+      white-space: normal;
+      text-align: right;
+    }
+    .rin-entry-notice-rows {
+      padding: 0.875rem 1rem;
+    }
+    .rin-entry-notice-card:has(> .rin-entry-notice-badge) .rin-entry-notice-rows {
+      padding: 0.5rem 1rem 0.875rem;
+    }
+  }
 </style>
 </head>
 <body>

@@ -1,5 +1,5 @@
 import type { SupportedLocale } from "@openrin/contracts/lite";
-import type { EntryNoticeTemplateContext } from "./render-notice.ts";
+import { type EntryNoticeTemplateContext, formatNoticeDate } from "./render-notice.ts";
 
 export const DEFAULT_NOTICE_TEMPLATES: Record<SupportedLocale, string> = {
   "zh-CN": `<div class="rin-entry-notice-card">
@@ -92,11 +92,12 @@ const SAMPLE_DEFAULTS: Record<
 export function buildSampleNoticeContext(
   locale: string,
   overrides?: Partial<EntryNoticeTemplateContext>,
+  options?: { timezone?: string },
 ): EntryNoticeTemplateContext {
   const loc = normalizePresetLocale(locale);
   const sample = SAMPLE_DEFAULTS[loc];
   const origin = (overrides?.siteUrl || "https://example.com").replace(/\/+$/, "");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatNoticeDate(new Date().toISOString(), options?.timezone ?? "UTC");
   return {
     siteName: overrides?.siteName?.trim() || sample.siteName,
     siteUrl: origin,

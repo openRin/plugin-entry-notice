@@ -38,10 +38,10 @@ RIN_PLUGINS="openRin/plugin-entry-notice#main"
 | `{site.url}` | 站点根地址（例如 `https://example.com`） |
 | `{site.description}` | 站点描述 |
 | `{post.title}` | 文章或页面标题 |
-| `{post.url}` | 文章或页面规范链接（文章为 `/post/:slug`，页面为 `/:slug`，非默认语言自动带语言前缀） |
+| `{post.url}` | 文章或页面规范链接（优先使用 `entry.path`，否则文章为 `/post/:slug`、页面为 `/:slug`，非默认语言自动带语言前缀） |
 | `{post.author}` | 作者显示名称 |
-| `{post.publishedAt}` | 发布日期（`YYYY-MM-DD`） |
-| `{post.updatedAt}` | 更新日期（`YYYY-MM-DD`） |
+| `{post.publishedAt}` | 发布日期（按站点时区格式化为 `YYYY-MM-DD`） |
+| `{post.updatedAt}` | 更新日期（按站点时区格式化为 `YYYY-MM-DD`） |
 
 ### 示例模板
 

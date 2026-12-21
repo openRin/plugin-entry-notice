@@ -28,4 +28,9 @@ describe("entry-notice i18n parity", () => {
       expect(Object.keys(ENTRY_NOTICE_SERVER_ERRORS[locale]).sort()).toEqual(enKeys);
     }
   });
+
+  it("does not export legacy registerEntryNoticeI18n helper", async () => {
+    const mod = (await import("../i18n/index.ts")) as Record<string, unknown>;
+    expect("registerEntryNoticeI18n" in mod).toBe(false);
+  });
 });

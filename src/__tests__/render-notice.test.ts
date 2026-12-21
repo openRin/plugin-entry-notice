@@ -119,17 +119,17 @@ describe("render-notice", () => {
       `<button type="button" onclick="copyNotice()">Copy Hello OpenRin</button>`,
     );
 
-    // Block dangerous URI schemes injected through dynamic URL variables
+    // Block dangerous URI schemes injected through dynamic URL variables including control chars & Unicode whitespace
     expect(
       renderEntryNoticeHtml(`<a href="{{post.url}}">{{site.name}}</a>`, {
         ...BASE_CTX,
-        postUrl: "javascript:alert(1)",
+        postUrl: "java\u0000script\u0001:\u00a0alert(1)",
       }),
     ).toBe(`<a href="">OpenRin Blog</a>`);
     expect(
       renderEntryNoticeHtml(`<a href="{{site.url}}">{{site.name}}</a>`, {
         ...BASE_CTX,
-        siteUrl: "  vb\tscript:msgbox(1)",
+        siteUrl: "  vb\tscript\u007f:msgbox(1)",
       }),
     ).toBe(`<a href="">OpenRin Blog</a>`);
     expect(
@@ -225,11 +225,84 @@ describe("render-notice", () => {
     ).toBe("https://blog.example.com/post/unlocalized");
   });
 
-  it("formats ISO timestamps into YYYY-MM-DD", () => {
+  it("does not collide when Markdown template contains sentinel-like tokens", () => {
+    const html = renderEntryNoticeHtml(
+      "Literal @@RIN0@@ and **@@RINX0@@** for [{post.title}]({post.url})",
+      BASE_CTX,
+    );
+    expect(html).toContain("Literal @@RIN0@@");
+    expect(html).toContain("<strong>@@RINX0@@</strong>");
+    expect(html).toContain(
+      `<a href="https://blog.example.com/post/hello-openrin" rel="noopener noreferrer">Hello OpenRin</a>`,
+    );
+  });
+
+  it("prefers entry.path over /post/:slug fallback and guards invalid paths", () => {
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com/",
+        slug: "hello-world",
+        type: "post",
+        path: "/2026/04/hello-world",
+        locale: "en",
+        defaultLocale: "en",
+      }),
+    ).toBe("https://blog.example.com/2026/04/hello-world");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        path: "/posts/你好 世界?draft=1#top",
+        locale: "ja",
+        defaultLocale: "en",
+      }),
+    ).toBe("https://blog.example.com/ja/posts/%E4%BD%A0%E5%A5%BD%20%E4%B8%96%E7%95%8C");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        path: "/posts/%E4%BD%A0%E5%A5%BD",
+      }),
+    ).toBe("https://blog.example.com/posts/%E4%BD%A0%E5%A5%BD");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        path: "//evil.example.com/steal",
+      }),
+    ).toBe("https://blog.example.com/post/hello-world");
+
+    expect(
+      buildEntryCanonicalUrl({
+        origin: "https://blog.example.com",
+        slug: "hello-world",
+        type: "post",
+        path: "   ",
+      }),
+    ).toBe("https://blog.example.com/post/hello-world");
+  });
+
+  it("formats ISO and naive timestamps using the requested timezone and preserves date-only strings", () => {
     expect(formatNoticeDate("2026-04-01T12:34:56.000Z")).toBe("2026-04-01");
-    expect(formatNoticeDate("2026-04-01")).toBe("2026-04-01");
+    expect(formatNoticeDate("2026-12-19T16:30:00.000Z", "Asia/Shanghai")).toBe("2026-12-20");
+    expect(formatNoticeDate("2026-12-19 16:30:00", "Asia/Tokyo")).toBe("2026-12-20");
+    expect(formatNoticeDate("2026-12-19T16:30:00.000Z", "America/New_York")).toBe("2026-12-19");
+    expect(formatNoticeDate("2026-12-19T16:30:00.000Z", "Invalid/Zone")).toBe("2026-12-19");
+    expect(formatNoticeDate("2026-04-01", "America/New_York")).toBe("2026-04-01");
     expect(formatNoticeDate(null)).toBe("");
     expect(formatNoticeDate("not-a-date")).toBe("");
+  });
+
+  it("supports optional timezone override in buildSampleNoticeContext", () => {
+    const sample = buildSampleNoticeContext("ja", undefined, { timezone: "Asia/Tokyo" });
+    expect(sample.postPublishedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(sample.postUpdatedAt).toBe(sample.postPublishedAt);
   });
 
   it("provides valid default templates for all 4 supported locales", () => {
