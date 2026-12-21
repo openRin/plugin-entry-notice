@@ -39,6 +39,7 @@ describe("entry-notice layout and accessibility styles", () => {
       expect(source).toContain("@media (max-width: 640px)");
     }
 
+    expect(css).not.toContain(":where(.rin-entry-notice");
     expect(vue).toContain("&:focus-visible");
     expect(vue).not.toMatch(/border-left|border-inline-start/);
   });

@@ -1,30 +1,30 @@
-:where(.rin-entry-notice) {
+.rin-entry-notice {
   margin-top: var(--rin-entry-notice-margin-top, 2rem);
   font-size: var(--rin-entry-notice-font-size, 0.875rem);
   line-height: 1.65;
   color: var(--rin-entry-notice-color, var(--rin-text-muted));
 }
 
-:where(.rin-entry-notice) a {
+.rin-entry-notice a {
   color: var(--rin-entry-notice-link-color, var(--rin-text));
   text-decoration: underline;
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
 
-:where(.rin-entry-notice) a:hover {
+.rin-entry-notice a:hover {
   opacity: 0.8;
 }
 
-:where(.rin-entry-notice) a:focus-visible,
-:where(.rin-entry-notice) button:focus-visible,
-:where(.rin-entry-notice) [tabindex]:focus-visible {
+.rin-entry-notice a:focus-visible,
+.rin-entry-notice button:focus-visible,
+.rin-entry-notice [tabindex]:focus-visible {
   outline: 2px solid var(--rin-accent);
   outline-offset: 2px;
   border-radius: var(--rin-radius-sm);
 }
 
-:where(.rin-entry-notice-card) {
+.rin-entry-notice-card {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--rin-entry-notice-border, var(--rin-border));
@@ -33,11 +33,11 @@
   overflow: hidden;
 }
 
-:where(.rin-entry-notice-card):not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
+.rin-entry-notice-card:not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
   padding: var(--rin-entry-notice-padding, 1rem 1.25rem);
 }
 
-:where(.rin-entry-notice-card):has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
+.rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "rows badge";
@@ -45,7 +45,7 @@
   column-gap: 0.75rem;
 }
 
-:where(.rin-entry-notice-badge) {
+.rin-entry-notice-badge {
   grid-area: badge;
   justify-self: end;
   align-self: flex-end;
@@ -63,12 +63,12 @@
   border-bottom-left-radius: var(--rin-radius-md);
 }
 
-:where(.rin-entry-notice-card):has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows)
-  :where(.rin-entry-notice-badge) {
+.rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows)
+  .rin-entry-notice-badge {
   align-self: start;
 }
 
-:where(.rin-entry-notice-rows) {
+.rin-entry-notice-rows {
   grid-area: rows;
   display: flex;
   flex-direction: column;
@@ -77,22 +77,22 @@
   padding: var(--rin-entry-notice-padding, 1rem 1.25rem);
 }
 
-:where(.rin-entry-notice-card):has(> .rin-entry-notice-badge) :where(.rin-entry-notice-rows) {
+.rin-entry-notice-card:has(> .rin-entry-notice-badge) .rin-entry-notice-rows {
   padding-right: 0;
 }
 
-:where(.rin-entry-notice-rows) p {
+.rin-entry-notice-rows p {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-:where(.rin-entry-notice-rows) strong {
+.rin-entry-notice-rows strong {
   color: var(--rin-entry-notice-label-color, var(--rin-text));
   font-weight: 600;
 }
 
 @media (max-width: 640px) {
-  :where(.rin-entry-notice-card):has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
+  .rin-entry-notice-card:has(> .rin-entry-notice-badge):has(> .rin-entry-notice-rows) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "badge"
@@ -100,20 +100,20 @@
     row-gap: 0;
   }
 
-  :where(.rin-entry-notice-card):not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
+  .rin-entry-notice-card:not(:has(> .rin-entry-notice-rows)):not(:has(> .rin-entry-notice-badge)) {
     padding: 0.875rem 1rem;
   }
 
-  :where(.rin-entry-notice-badge) {
+  .rin-entry-notice-badge {
     white-space: normal;
     text-align: right;
   }
 
-  :where(.rin-entry-notice-rows) {
+  .rin-entry-notice-rows {
     padding: 0.875rem 1rem;
   }
 
-  :where(.rin-entry-notice-card):has(> .rin-entry-notice-badge) :where(.rin-entry-notice-rows) {
+  .rin-entry-notice-card:has(> .rin-entry-notice-badge) .rin-entry-notice-rows {
     padding: 0.5rem 1rem 0.875rem;
   }
 }

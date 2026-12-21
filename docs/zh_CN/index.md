@@ -79,7 +79,7 @@ RIN_PLUGINS="openRin/plugin-entry-notice#main"
 ### 渲染与安全机制
 
 - **单次 D1 Batch 零额外延迟**：`src/ssr.tsx` 通过 `ssr.extendPageBatch("entry", ...)` 将 `site_settings` 中 `entryNotice.config` 的读取合并到详情页原有的单次 D1 `batch` 中，再注入 `entry:after-prose` SSR 插槽（输出 `<aside class="rin-entry-notice" data-rin-entry-notice="">`）。
-- **HTML 与 Markdown 双模式**：模板包含 HTML 标签时信任站长自定义结构并严格对动态变量执行 HTML 转义（动态 URL 会拒绝 `javascript:` / `vbscript:` / `data:` 协议）；纯文本/Markdown 模式自动渲染段落、行内代码、强调与安全链接。
+- **HTML 与 Markdown 双模式**：模板包含 HTML 标签时经 `sanitizeRenderedHtml`（`@openrin/markdown/browser`）净化并严格对动态变量执行 HTML 转义（动态 URL 仅允许 `http:`、`https:` 与站内相对路径 `/`）；纯文本/Markdown 模式自动渲染段落、行内代码、强调与安全链接。
 - **管理后台隔离预览**：后台实时预览运行在 `<iframe sandbox="" :srcdoc="...">` 沙箱内，自动同步亮/暗主题令牌并禁止脚本执行。
 
 ### HTTP API 与数据存储

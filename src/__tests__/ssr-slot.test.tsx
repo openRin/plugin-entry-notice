@@ -263,7 +263,7 @@ describe("entryNoticeSsrPlugin", () => {
     );
   });
 
-  it("preserves site-owner template HTML during SSR while escaping dynamic entry and site variables", () => {
+  it("sanitizes template HTML during SSR (strips script/event handlers) while escaping dynamic variables", () => {
     const harness = setupSsrHarness();
     const html = harness.renderAfterProse({
       mode: "entry",
@@ -283,15 +283,22 @@ describe("entryNoticeSsrPlugin", () => {
           entryNotice: {
             enabledOnPosts: true,
             enabledOnPages: false,
-            template: `<style>.n{color:inherit}</style><div class="n" style="background:url(https://cdn.example.com/bg.png)"><svg><animate attributeName="opacity" values="0;1" dur="1s" /></svg><a href="{post.url}">{post.title}</a><span>{post.author}</span><em>{site.name}</em><button type="button" onclick="copy()">Copy</button></div>`,
+            template: `<script>alert(9)</script><div class="n" onerror="alert(1)"><a href="{post.url}">{post.title}</a><span>{post.author}</span><em>{site.name}</em><button type="button" onclick="copy()">Copy</button></div>`,
           },
         },
       },
     });
 
-    expect(html).toBe(
-      `<aside class="rin-entry-notice" data-rin-entry-notice=""><style>.n{color:inherit}</style><div class="n" style="background:url(https://cdn.example.com/bg.png)"><svg><animate attributeName="opacity" values="0;1" dur="1s" /></svg><a href="https://blog.example.com/zh-cn/post/demo">&lt;script&gt;alert(&quot;title&quot;)&lt;/script&gt;</a><span>&lt;b&gt;Alice&lt;/b&gt;</span><em>Demo &lt;img src=x onerror=alert(1)&gt;</em><button type="button" onclick="copy()">Copy</button></div></aside>`,
+    expect(html).not.toBeNull();
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("onclick=");
+    expect(html).not.toContain('<div class="n" onerror=');
+    expect(html).toContain(`<button type="button">Copy</button>`);
+    expect(html).toContain(
+      `<a href="https://blog.example.com/zh-cn/post/demo">&lt;script&gt;alert(&quot;title&quot;)&lt;/script&gt;</a>`,
     );
+    expect(html).toContain(`<span>&lt;b&gt;Alice&lt;/b&gt;</span>`);
+    expect(html).toContain(`<em>Demo &lt;img src=x onerror=alert(1)&gt;</em>`);
   });
 
   it("skips rendering when template is empty or mode is not entry", () => {

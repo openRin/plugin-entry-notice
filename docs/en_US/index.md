@@ -79,7 +79,7 @@ Both single-brace `{var}` and double-brace `{{var}}` syntax are supported. Every
 ### Rendering & Security Design
 
 - **Zero Extra D1 RTTs**: `src/ssr.tsx` hooks into `ssr.extendPageBatch("entry", ...)` so reading `entryNotice.config` from `site_settings` piggybacks on the entry detail page's single D1 `.batch(...)`, rendering `<aside class="rin-entry-notice" data-rin-entry-notice="">` into the `entry:after-prose` slot.
-- **Dual HTML & Markdown Support**: Templates containing HTML tags keep the site owner's custom markup while strictly escaping dynamic variables (rejecting `javascript:`, `vbscript:`, and `data:` in dynamic URLs). Plain-text/Markdown templates render paragraphs, inline code, emphasis, and safe links.
+- **Dual HTML & Markdown Support**: Templates containing HTML tags are sanitized through `sanitizeRenderedHtml` (`@openrin/markdown/browser`) while strictly escaping dynamic variables (allowlisting only `http:`, `https:`, and single-slash relative `/` URLs). Plain-text/Markdown templates render paragraphs, inline code, emphasis, and safe links.
 - **Sandboxed Live Preview**: The Admin settings card renders live previews inside an isolated `<iframe sandbox="" :srcdoc="...">` tracking light/dark `--rin-*` theme tokens with scripts blocked.
 
 ### HTTP API & Storage
