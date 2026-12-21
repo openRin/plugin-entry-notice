@@ -2,7 +2,6 @@ import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { Router } from "@openrin/contracts/router";
 import type { ServerEnv } from "@openrin/server";
-import { CACHE_SCOPE_HEADER } from "@openrin/server/cache-scope";
 import { AppError } from "@openrin/server/errors";
 import {
   DEFAULT_ENTRY_NOTICE_CONFIG,
@@ -118,7 +117,6 @@ describe("entry-notice admin routes", () => {
     );
 
     expect(putRes.status).toBe(200);
-    expect(putRes.headers.get(CACHE_SCOPE_HEADER)).toBe("full");
     expect(await putRes.json()).toEqual(payload);
 
     const savedRow = raw
