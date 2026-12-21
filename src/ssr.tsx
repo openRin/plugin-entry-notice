@@ -1,4 +1,6 @@
 /** @jsxImportSource @openrin/jsx */
+import { resolveEffectiveTimeZone } from "@openrin/contracts/lite";
+import { normalizeLocaleTag } from "@openrin/i18n/routing";
 import { RawHtml } from "@openrin/jsx";
 import { defineSsrPlugin, type SsrRegistryService } from "@openrin/plugin-kernel/ssr";
 import {
@@ -19,6 +21,7 @@ import {
 interface SsrEntryShape {
   readonly slug?: string;
   readonly type?: string;
+  readonly path?: string;
   readonly title?: string;
   readonly publishedAt?: string | null;
   readonly updatedAt?: string;
@@ -33,6 +36,7 @@ interface SsrSiteShape {
   readonly siteDescription?: string;
   readonly locale?: string;
   readonly defaultLocale?: string;
+  readonly timezone?: string;
   readonly entryNotice?: unknown;
 }
 
@@ -105,12 +109,18 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
             origin: url.origin,
             slug: entry.slug,
             type: entryType,
+            path: entry.path,
             locale: siteView.locale,
             defaultLocale: siteView.defaultLocale,
           });
 
-          const publishedAt = formatNoticeDate(entry.publishedAt ?? entry.updatedAt);
-          const updatedAt = formatNoticeDate(entry.updatedAt ?? entry.publishedAt);
+          const effectiveLocale =
+            normalizeLocaleTag(siteView.defaultLocale) ??
+            normalizeLocaleTag(siteView.locale) ??
+            "en";
+          const timeZone = resolveEffectiveTimeZone(siteView.timezone, effectiveLocale);
+          const publishedAt = formatNoticeDate(entry.publishedAt ?? entry.updatedAt, timeZone);
+          const updatedAt = formatNoticeDate(entry.updatedAt ?? entry.publishedAt, timeZone);
           const renderedHtml = renderEntryNoticeHtml(noticeConfig.template, {
             siteName: typeof siteView.siteName === "string" ? siteView.siteName : "",
             siteUrl: url.origin,

@@ -4,6 +4,8 @@ import {
   toastApiError,
   useAdminI18n,
 } from "@openrin/admin-runtime";
+import { resolveEffectiveTimeZone } from "@openrin/contracts/lite";
+import { normalizeLocaleTag } from "@openrin/i18n/routing";
 import { toast } from "@openrin/ui";
 import { computed, nextTick, onMounted, onUnmounted, type Ref, ref } from "vue";
 import { buildSampleNoticeContext, getDefaultNoticeTemplate } from "../lib/presets.ts";
@@ -19,6 +21,7 @@ export function useEntryNoticeSettings(
   const { locale, t } = useAdminI18n();
 
   const loading = ref(true);
+  const loadError = ref(false);
   const saving = ref(false);
   const enabledOnPosts = ref(DEFAULT_ENTRY_NOTICE_CONFIG.enabledOnPosts);
   const enabledOnPages = ref(DEFAULT_ENTRY_NOTICE_CONFIG.enabledOnPages);
@@ -56,14 +59,20 @@ export function useEntryNoticeSettings(
       typeof window !== "undefined" && window.location?.origin
         ? window.location.origin
         : "https://example.com";
+    const previewLocale = normalizeLocaleTag(locale.value) ?? "en";
+    const previewTimeZone = resolveEffectiveTimeZone(form?.timezone, previewLocale);
     const renderedHtml = renderEntryNoticeHtml(
       template.value,
-      buildSampleNoticeContext(locale.value, {
-        siteName: form?.siteName,
-        siteUrl: origin,
-        siteDescription: form?.siteDescription,
-        postAuthor: sessionState.user?.displayName || sessionState.user?.username,
-      }),
+      buildSampleNoticeContext(
+        locale.value,
+        {
+          siteName: form?.siteName,
+          siteUrl: origin,
+          siteDescription: form?.siteDescription,
+          postAuthor: sessionState.user?.displayName || sessionState.user?.username,
+        },
+        { timezone: previewTimeZone },
+      ),
     );
     return renderedHtml ? buildNoticePreviewSrcdoc(renderedHtml, readPreviewThemeTokens()) : "";
   });
@@ -78,7 +87,7 @@ export function useEntryNoticeSettings(
     const end = el.selectionEnd ?? start;
     template.value = `${template.value.slice(0, start)}${token}${template.value.slice(end)}`;
     const cursor = start + token.length;
-    void nextTick(() => {
+    void nextTick().then(() => {
       el.focus();
       el.setSelectionRange(cursor, cursor);
     });
@@ -124,8 +133,10 @@ export function useEntryNoticeSettings(
     }
     try {
       applyConfig(await entryNoticeApi.getConfig());
+      loadError.value = false;
     } catch (err) {
-      applyConfig(DEFAULT_ENTRY_NOTICE_CONFIG);
+      loadError.value = true;
+      savedSnapshot.value = "";
       toastApiError(err, t("entryNotice.loadFailed"));
     } finally {
       loading.value = false;
@@ -140,6 +151,7 @@ export function useEntryNoticeSettings(
   return {
     t,
     loading,
+    loadError,
     saving,
     enabledOnPosts,
     enabledOnPages,

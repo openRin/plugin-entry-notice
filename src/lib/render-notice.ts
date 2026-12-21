@@ -42,13 +42,52 @@ const RAW_HTML_TAG_RE =
   /<\s*(?:!doctype|html|div|section|footer|nav|header|main|article|aside|p|span|a|img|svg|style|script|iframe|object|embed|applet|noscript|template|foreignobject|textarea|form|button|meta|link|base|ul|ol|li|table|thead|tbody|tr|th|td|dl|dt|dd|blockquote|pre|code|strong|em|b|i|small|sup|sub|h[1-6]|br|hr|figure|figcaption)\b/i;
 const SAFE_LINK_HREF_RE = /^(?:https?:\/\/|\/(?!\/)|mailto:)/i;
 const UNSAFE_URL_SCHEME_RE = /^(?:javascript|vbscript|data):/i;
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const NAIVE_DATETIME_RE = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+const MAX_DATE_FORMATTERS = 32;
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDateFormatter(timeZone: string): Intl.DateTimeFormat | null {
+  const key = timeZone.trim() || "UTC";
+  const cached = dateFormatters.get(key);
+  if (cached) return cached;
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: key,
+    });
+  } catch {
+    return key === "UTC" ? null : getDateFormatter("UTC");
+  }
+  if (dateFormatters.size >= MAX_DATE_FORMATTERS) {
+    const oldest = dateFormatters.keys().next().value;
+    if (oldest !== undefined) dateFormatters.delete(oldest);
+  }
+  dateFormatters.set(key, formatter);
+  return formatter;
+}
 
 export function hasRawHtmlNoticeTemplate(template: string): boolean {
   return RAW_HTML_TAG_RE.test(template);
 }
 
+function stripWhitespaceAndControlChars(raw: string): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) continue;
+    const ch = raw[i];
+    if (ch && code > 0x7f && /\s/.test(ch)) continue;
+    out += ch ?? "";
+  }
+  return out;
+}
+
 function safeDynamicUrl(raw: string): string {
-  const compact = raw.replace(/[\s\u0000-\u001f\u007f]+/g, "");
+  const compact = stripWhitespaceAndControlChars(raw);
   return UNSAFE_URL_SCHEME_RE.test(compact) ? "" : raw;
 }
 
@@ -61,25 +100,62 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function formatNoticeDate(value: string | null | undefined): string {
+export function formatNoticeDate(
+  value: string | null | undefined,
+  timeZone = "UTC",
+): string {
   if (!value) return "";
   const trimmed = value.trim();
-  const isoPrefix = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoPrefix?.[1]) return isoPrefix[1];
-  const parsed = new Date(trimmed);
-  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+  if (!trimmed) return "";
+  if (DATE_ONLY_RE.test(trimmed)) return trimmed;
+  const normalized = NAIVE_DATETIME_RE.test(trimmed)
+    ? `${trimmed.replace(" ", "T")}Z`
+    : trimmed;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const formatter = getDateFormatter(timeZone);
+  if (!formatter) return parsed.toISOString().slice(0, 10);
+  let year = "";
+  let month = "";
+  let day = "";
+  for (const part of formatter.formatToParts(parsed)) {
+    if (part.type === "year") year = part.value;
+    else if (part.type === "month") month = part.value;
+    else if (part.type === "day") day = part.value;
+  }
+  return year && month && day ? `${year}-${month}-${day}` : parsed.toISOString().slice(0, 10);
+}
+
+function normalizeEntryPath(rawPath: string | undefined): string | null {
+  if (typeof rawPath !== "string") return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  const pathOnly = trimmed.split(/[?#]/, 1)[0] ?? "";
+  const segments = pathOnly.split("/").filter(Boolean);
+  if (segments.length === 0) return null;
+  const encoded = segments.map((segment) => {
+    try {
+      return encodeURIComponent(decodeURIComponent(segment));
+    } catch {
+      return encodeURIComponent(segment);
+    }
+  });
+  return `/${encoded.join("/")}`;
 }
 
 export function buildEntryCanonicalUrl(options: {
   origin: string;
   slug: string;
   type: "post" | "page";
+  path?: string;
   locale?: string;
   defaultLocale?: string;
 }): string {
   const cleanOrigin = options.origin.replace(/\/+$/, "");
   const encodedSlug = encodeURIComponent(options.slug);
-  const basePath = options.type === "page" ? `/${encodedSlug}` : `/post/${encodedSlug}`;
+  const basePath =
+    normalizeEntryPath(options.path) ??
+    (options.type === "page" ? `/${encodedSlug}` : `/post/${encodedSlug}`);
   const locale = normalizeLocaleTag(options.locale);
   const defaultLocale = normalizeLocaleTag(options.defaultLocale);
   const localizedPath =
@@ -103,7 +179,7 @@ function resolveVariableMap(ctx: EntryNoticeTemplateContext): Record<EntryNotice
 function expandRaw(input: string, values: Readonly<Record<string, string>>): string {
   return input.replace(VAR_TOKEN_RE, (match, dbl?: string, sgl?: string) => {
     const key = dbl ?? sgl ?? "";
-    return Object.prototype.hasOwnProperty.call(values, key) ? values[key]! : match;
+    return Object.hasOwn(values, key) ? (values[key] ?? match) : match;
   });
 }
 
@@ -114,7 +190,7 @@ export function substituteNoticeVariables(
   const values = resolveVariableMap(context);
   return template.replace(VAR_TOKEN_RE, (match, dbl?: string, sgl?: string) => {
     const key = dbl ?? sgl ?? "";
-    return Object.prototype.hasOwnProperty.call(values, key)
+    return Object.hasOwn(values, key)
       ? escapeHtml(values[key as EntryNoticeVariableKey])
       : match;
   });
@@ -122,7 +198,11 @@ export function substituteNoticeVariables(
 
 function renderInlineMarkdown(text: string, values: Readonly<Record<string, string>>): string {
   const tokens: string[] = [];
-  const stash = (html: string): string => `\u0000RIN${tokens.push(html) - 1}\u0000`;
+  let sentinelPrefix = "@@RIN";
+  while (text.includes(sentinelPrefix)) {
+    sentinelPrefix += "X";
+  }
+  const stash = (html: string): string => `${sentinelPrefix}${tokens.push(html) - 1}@@`;
 
   let out = text.replace(
     /\[([^[\]\r\n]+)\]\(([^\s()<>]+)\)/g,
@@ -135,14 +215,15 @@ function renderInlineMarkdown(text: string, values: Readonly<Record<string, stri
   );
   out = out.replace(VAR_TOKEN_RE, (match, dbl?: string, sgl?: string) => {
     const key = dbl ?? sgl ?? "";
-    return Object.prototype.hasOwnProperty.call(values, key) ? stash(escapeHtml(values[key]!)) : match;
+    return Object.hasOwn(values, key) ? stash(escapeHtml(values[key] ?? "")) : match;
   });
   out = escapeHtml(out)
     .replace(/`([^`\r\n]+)`/g, (_, code: string) => stash(`<code>${code}</code>`))
     .replace(/\*\*([^*\r\n]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^\s*\r\n](?:[^*\r\n]*[^\s*\r\n])?)\*(?!\*)/g, "$1<em>$2</em>")
     .replace(/\r?\n/g, "<br>");
-  return out.replace(/\u0000RIN(\d+)\u0000/g, (_, idx: string) => tokens[Number(idx)] ?? "");
+  const restoreRe = new RegExp(`${sentinelPrefix}(\\d+)@@`, "g");
+  return out.replace(restoreRe, (_, idx: string) => tokens[Number(idx)] ?? "");
 }
 
 export function renderEntryNoticeHtml(template: string, context: EntryNoticeTemplateContext): string {

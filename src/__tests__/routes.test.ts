@@ -227,4 +227,23 @@ describe("entry-notice admin routes", () => {
     const saved = (await putRes.json()) as { template: string };
     expect(saved.template).toBe(markdown);
   });
+
+  it("propagates D1 read errors instead of silently returning empty defaults", async () => {
+    const failingD1 = {
+      prepare: () => ({
+        bind: () => ({
+          async first() {
+            throw new Error("D1_ERROR: database temporarily unavailable");
+          },
+        }),
+      }),
+    } as unknown as D1Database;
+
+    const app = createTestApp(failingD1, "admin");
+    const res = await app.fetch(new Request("http://test/v1/admin/entry-notice"));
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error?: { code?: string; message?: string } };
+    expect(body.error?.code).toBe("INTERNAL");
+    expect(body.error?.message).toContain("database temporarily unavailable");
+  });
 });

@@ -320,4 +320,41 @@ describe("entryNoticeSsrPlugin", () => {
       }),
     ).toBeNull();
   });
+
+  it("prefers entry.path and formats dates in site.timezone during SSR", () => {
+    const harness = setupSsrHarness();
+    const html = harness.renderAfterProse({
+      mode: "entry",
+      url: new URL("https://blog.example.com/zh-cn/2026/12/hello"),
+      site: {
+        siteName: "Demo",
+        locale: "zh-CN",
+        defaultLocale: "en",
+        timezone: "Asia/Shanghai",
+      },
+      renderIsland: () => null,
+      config: {},
+      model: {
+        entry: {
+          slug: "hello",
+          type: "post",
+          path: "/2026/12/hello",
+          title: "Hello",
+          publishedAt: "2026-12-19T16:30:00.000Z",
+          updatedAt: "2026-12-19T23:59:59.000Z",
+        },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: false,
+            template: "<div>{post.url}|{post.publishedAt}|{post.updatedAt}</div>",
+          },
+        },
+      },
+    });
+
+    expect(html).toBe(
+      `<aside class="rin-entry-notice" data-rin-entry-notice=""><div>https://blog.example.com/zh-cn/2026/12/hello|2026-12-20|2026-12-20</div></aside>`,
+    );
+  });
 });

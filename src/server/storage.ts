@@ -8,15 +8,14 @@ import {
 } from "../lib/types.ts";
 
 export async function readEntryNoticeConfig(db: D1Database): Promise<EntryNoticeConfig> {
-  try {
-    const row = await db
-      .prepare("SELECT value_json FROM site_settings WHERE key = ? LIMIT 1")
-      .bind(ENTRY_NOTICE_SETTING_KEY)
-      .first<{ value_json?: string }>();
-    return parseEntryNoticeConfigJson(row?.value_json);
-  } catch {
+  const row = await db
+    .prepare("SELECT value_json FROM site_settings WHERE key = ? LIMIT 1")
+    .bind(ENTRY_NOTICE_SETTING_KEY)
+    .first<{ value_json?: string }>();
+  if (!row) {
     return DEFAULT_ENTRY_NOTICE_CONFIG;
   }
+  return parseEntryNoticeConfigJson(row.value_json);
 }
 
 export async function writeEntryNoticeConfig(

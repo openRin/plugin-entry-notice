@@ -1,8 +1,6 @@
 import { defineServerPlugin } from "@openrin/plugin-kernel/server";
 import { registerEntryNoticeServerErrors } from "./server/errors.ts";
 
-registerEntryNoticeServerErrors();
-
 export const entryNoticeServerPlugin = defineServerPlugin({
   id: "entry-notice",
   name: "Entry Notice",
