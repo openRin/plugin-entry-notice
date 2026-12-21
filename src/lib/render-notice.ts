@@ -100,17 +100,12 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function formatNoticeDate(
-  value: string | null | undefined,
-  timeZone = "UTC",
-): string {
+export function formatNoticeDate(value: string | null | undefined, timeZone = "UTC"): string {
   if (!value) return "";
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (DATE_ONLY_RE.test(trimmed)) return trimmed;
-  const normalized = NAIVE_DATETIME_RE.test(trimmed)
-    ? `${trimmed.replace(" ", "T")}Z`
-    : trimmed;
+  const normalized = NAIVE_DATETIME_RE.test(trimmed) ? `${trimmed.replace(" ", "T")}Z` : trimmed;
   const parsed = new Date(normalized);
   if (Number.isNaN(parsed.getTime())) return "";
   const formatter = getDateFormatter(timeZone);
@@ -163,7 +158,9 @@ export function buildEntryCanonicalUrl(options: {
   return `${cleanOrigin}${localizedPath}`;
 }
 
-function resolveVariableMap(ctx: EntryNoticeTemplateContext): Record<EntryNoticeVariableKey, string> {
+function resolveVariableMap(
+  ctx: EntryNoticeTemplateContext,
+): Record<EntryNoticeVariableKey, string> {
   return {
     "site.name": ctx.siteName,
     "site.url": safeDynamicUrl(ctx.siteUrl),
@@ -190,9 +187,7 @@ export function substituteNoticeVariables(
   const values = resolveVariableMap(context);
   return template.replace(VAR_TOKEN_RE, (match, dbl?: string, sgl?: string) => {
     const key = dbl ?? sgl ?? "";
-    return Object.hasOwn(values, key)
-      ? escapeHtml(values[key as EntryNoticeVariableKey])
-      : match;
+    return Object.hasOwn(values, key) ? escapeHtml(values[key as EntryNoticeVariableKey]) : match;
   });
 }
 
@@ -210,7 +205,9 @@ function renderInlineMarkdown(text: string, values: Readonly<Record<string, stri
       const resolvedHref = expandRaw(rawHref, values).trim();
       if (!SAFE_LINK_HREF_RE.test(resolvedHref)) return match;
       const safeLabel = escapeHtml(expandRaw(label, values));
-      return stash(`<a href="${escapeHtml(resolvedHref)}" rel="noopener noreferrer">${safeLabel}</a>`);
+      return stash(
+        `<a href="${escapeHtml(resolvedHref)}" rel="noopener noreferrer">${safeLabel}</a>`,
+      );
     },
   );
   out = out.replace(VAR_TOKEN_RE, (match, dbl?: string, sgl?: string) => {
@@ -226,7 +223,10 @@ function renderInlineMarkdown(text: string, values: Readonly<Record<string, stri
   return out.replace(restoreRe, (_, idx: string) => tokens[Number(idx)] ?? "");
 }
 
-export function renderEntryNoticeHtml(template: string, context: EntryNoticeTemplateContext): string {
+export function renderEntryNoticeHtml(
+  template: string,
+  context: EntryNoticeTemplateContext,
+): string {
   const trimmed = template.trim();
   if (!trimmed) return "";
   if (hasRawHtmlNoticeTemplate(trimmed)) {

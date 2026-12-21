@@ -56,13 +56,9 @@ describe("render-notice", () => {
     expect(html).not.toContain(`onclick="alert(1)`);
     expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;&#39;");
     expect(html).toContain("&lt;svg onload=alert(1)&gt;Desc&lt;/svg&gt;");
-    expect(html).toContain(
-      "Site &amp; &quot;Quotes&quot; &lt;img src=x onerror=alert(1)&gt;",
-    );
+    expect(html).toContain("Site &amp; &quot;Quotes&quot; &lt;img src=x onerror=alert(1)&gt;");
     expect(html).toContain("&lt;b&gt;Bob&lt;/b&gt;");
-    expect(html).toContain(
-      `href="https://blog.example.com/post/x&quot; onclick=&quot;alert(1)"`,
-    );
+    expect(html).toContain(`href="https://blog.example.com/post/x&quot; onclick=&quot;alert(1)"`);
   });
 
   it("HTML-escapes XSS payloads and renders safe links/formatting in Markdown templates", () => {
@@ -104,14 +100,22 @@ describe("render-notice", () => {
       postAuthor: `"Alice"`,
     });
 
-    expect(rendered).toContain(`<style>.custom-notice { background: url(https://cdn.example.com/bg.png); }</style>`);
+    expect(rendered).toContain(
+      `<style>.custom-notice { background: url(https://cdn.example.com/bg.png); }</style>`,
+    );
     expect(rendered).toContain(`style="background:url(https://cdn.example.com/card.webp)"`);
-    expect(rendered).toContain(`<animate attributeName="r" values="8;10;8" dur="2s" repeatCount="indefinite" />`);
+    expect(rendered).toContain(
+      `<animate attributeName="r" values="8;10;8" dur="2s" repeatCount="indefinite" />`,
+    );
     expect(rendered).toContain(`<set attributeName="fill" to="red" begin="click" />`);
-    expect(rendered).toContain(`<button type="button" onclick="navigator.clipboard.writeText(location.href)">Copy</button>`);
+    expect(rendered).toContain(
+      `<button type="button" onclick="navigator.clipboard.writeText(location.href)">Copy</button>`,
+    );
     expect(rendered).toContain(`<strong>Safe &lt;script&gt;alert(1)&lt;/script&gt;</strong>`);
     expect(rendered).toContain(`by &quot;Alice&quot;`);
-    expect(rendered).toContain(`<a href="https://blog.example.com/post/hello-openrin" target="_blank" rel="noopener noreferrer">Read</a>`);
+    expect(rendered).toContain(
+      `<a href="https://blog.example.com/post/hello-openrin" target="_blank" rel="noopener noreferrer">Read</a>`,
+    );
 
     // Standalone custom button template is recognized as raw HTML rather than escaped Markdown
     const buttonOnly = `<button type="button" onclick="copyNotice()">Copy {post.title}</button>`;
