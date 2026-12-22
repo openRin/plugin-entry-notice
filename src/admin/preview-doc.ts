@@ -88,6 +88,7 @@ export function buildNoticePreviewSrcdoc(renderedHtml: string, tokens: PreviewTh
   }
   body { padding: 14px; }
   .rin-entry-notice {
+    position: relative;
     margin: 0;
     font-size: 0.875rem;
     line-height: 1.65;

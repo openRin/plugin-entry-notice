@@ -6,10 +6,11 @@ import {
 } from "@openrin/admin-runtime";
 import { resolveEffectiveTimeZone } from "@openrin/contracts/lite";
 import { normalizeLocaleTag } from "@openrin/i18n/routing";
+import { sanitizeRenderedHtml } from "@openrin/markdown/browser";
 import { toast } from "@openrin/ui";
 import { computed, nextTick, onMounted, onUnmounted, type Ref, ref } from "vue";
 import { buildSampleNoticeContext, getDefaultNoticeTemplate } from "../lib/presets.ts";
-import { renderEntryNoticeHtml } from "../lib/render-notice.ts";
+import { hasRawHtmlNoticeTemplate, renderEntryNoticeHtml } from "../lib/render-notice.ts";
 import { DEFAULT_ENTRY_NOTICE_CONFIG, type EntryNoticeConfig } from "../lib/types.ts";
 import { entryNoticeApi } from "./api.ts";
 import { buildNoticePreviewSrcdoc, readPreviewThemeTokens } from "./preview-doc.ts";
@@ -61,7 +62,7 @@ export function useEntryNoticeSettings(
         : "https://example.com";
     const previewLocale = normalizeLocaleTag(locale.value) ?? "en";
     const previewTimeZone = resolveEffectiveTimeZone(form?.timezone, previewLocale);
-    const renderedHtml = renderEntryNoticeHtml(
+    const rawRenderedHtml = renderEntryNoticeHtml(
       template.value,
       buildSampleNoticeContext(
         locale.value,
@@ -74,7 +75,11 @@ export function useEntryNoticeSettings(
         { timezone: previewTimeZone },
       ),
     );
-    return renderedHtml ? buildNoticePreviewSrcdoc(renderedHtml, readPreviewThemeTokens()) : "";
+    const safeHtml =
+      rawRenderedHtml && hasRawHtmlNoticeTemplate(template.value)
+        ? sanitizeRenderedHtml(rawRenderedHtml, { allowStyleBlocks: true })
+        : rawRenderedHtml;
+    return safeHtml ? buildNoticePreviewSrcdoc(safeHtml, readPreviewThemeTokens()) : "";
   });
 
   function insertVariable(token: string) {

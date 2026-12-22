@@ -137,7 +137,7 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
 
           if (!rawRenderedHtml) return null;
           const safeHtml = hasRawHtmlNoticeTemplate(noticeConfig.template)
-            ? sanitizeRenderedHtml(rawRenderedHtml)
+            ? sanitizeRenderedHtml(rawRenderedHtml, { allowStyleBlocks: true })
             : rawRenderedHtml;
 
           return (

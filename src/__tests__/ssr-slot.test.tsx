@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderNode, type SsrNode } from "@openrin/jsx";
 import { createKernel } from "@openrin/plugin-kernel";
 import type {
@@ -366,5 +368,48 @@ describe("entryNoticeSsrPlugin", () => {
     expect(html).toBe(
       `<aside class="rin-entry-notice" data-rin-entry-notice=""><div>https://blog.example.com/zh-cn/2026/12/hello|2026-12-20|2026-12-20</div></aside>`,
     );
+  });
+
+  it("allows trusted style blocks in SSR and keeps admin preview sanitized with parity (openRin/Rin#786)", () => {
+    const harness = setupSsrHarness();
+    const html = harness.renderAfterProse({
+      mode: "entry",
+      url: new URL("https://blog.example.com/post/demo"),
+      site: { siteName: "Demo", locale: "zh-CN", defaultLocale: "zh-CN" },
+      renderIsland: () => null,
+      config: {},
+      model: {
+        entry: { slug: "demo", type: "post", title: "Demo", updatedAt: "2026-04-01" },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: false,
+            template:
+              '<style>@import url("https://evil.test/x.css"); .custom-notice { color: #333; }</style><div class="custom-notice" style="position: relative; overflow: hidden"><div style="position: fixed; top: 0">badge</div><script>alert(1)</script><span onclick="x()">ok</span></div>',
+          },
+        },
+      },
+    });
+
+    expect(html).not.toBeNull();
+    expect(html).toContain("<style>");
+    expect(html).toContain(".custom-notice { color: #333; }");
+    expect(html).not.toContain("@import");
+    expect(html).not.toContain("position: fixed");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("onclick=");
+
+    const previewSrc = readFileSync(
+      resolve(import.meta.dir, "../admin/use-entry-notice.ts"),
+      "utf8",
+    );
+    expect(previewSrc).toContain(
+      "sanitizeRenderedHtml(rawRenderedHtml, { allowStyleBlocks: true })",
+    );
+
+    const stylesSrc = readFileSync(resolve(import.meta.dir, "../styles.less"), "utf8");
+    const previewDocSrc = readFileSync(resolve(import.meta.dir, "../admin/preview-doc.ts"), "utf8");
+    expect(stylesSrc).toMatch(/\.rin-entry-notice\s*\{[^}]*position:\s*relative;/);
+    expect(previewDocSrc).toMatch(/\.rin-entry-notice\s*\{[^}]*position:\s*relative;/);
   });
 });
