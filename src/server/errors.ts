@@ -4,20 +4,26 @@ import { registerServerErrors } from "@openrin/i18n/errors";
 
 const ENTRY_NOTICE_ERRORS_EN = {
   "entryNotice.invalidPayload": "Invalid entry notice settings payload",
+  "entryNotice.writeQuotaExceeded":
+    "Database write quota exceeded or read-only mode is active; please try again later",
 } as const;
 
 export type EntryNoticeServerErrorKey = keyof typeof ENTRY_NOTICE_ERRORS_EN;
 
 const ENTRY_NOTICE_ERRORS_ZH_CN = {
   "entryNotice.invalidPayload": "文章内容声明配置参数无效",
+  "entryNotice.writeQuotaExceeded": "数据库写入配额已耗尽或处于只读状态，请稍后再试",
 } as const;
 
 const ENTRY_NOTICE_ERRORS_ZH_TW = {
   "entryNotice.invalidPayload": "文章內容聲明設定參數無效",
+  "entryNotice.writeQuotaExceeded": "資料庫寫入配額已耗盡或處於唯讀狀態，請稍後再試",
 } as const;
 
 const ENTRY_NOTICE_ERRORS_JA = {
   "entryNotice.invalidPayload": "記事注記の設定パラメータが無効です",
+  "entryNotice.writeQuotaExceeded":
+    "データベースの書き込みクォータ超過または読み取り専用状態のため保存できません。しばらくしてから再試行してください",
 } as const;
 
 type _AssertZhCnErrors = AssertExactFlatKeys<

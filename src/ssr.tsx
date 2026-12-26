@@ -136,6 +136,9 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
           });
 
           if (!rawRenderedHtml) return null;
+          // Use @openrin/markdown/browser's synchronous sanitizeRenderedHtml because
+          // ssr.addSlot handlers must return synchronously, whereas
+          // @openrin/markdown/edge's sanitizeRenderedHtmlRewriter is async.
           const safeHtml = hasRawHtmlNoticeTemplate(noticeConfig.template)
             ? sanitizeRenderedHtml(rawRenderedHtml, { allowStyleBlocks: true })
             : rawRenderedHtml;
