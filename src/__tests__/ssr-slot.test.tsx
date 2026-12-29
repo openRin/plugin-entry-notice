@@ -35,6 +35,7 @@ function setupSsrHarness() {
       batchContributors.set(kind, list);
       return () => {};
     },
+    addProseEmbed: () => () => {},
   };
 
   const kernel = createKernel();
@@ -331,6 +332,35 @@ describe("entryNoticeSsrPlugin", () => {
         },
       }),
     ).toBeNull();
+  });
+
+  it("returns null when entry.isProtected is true", () => {
+    const harness = setupSsrHarness();
+    const html = harness.renderAfterProse({
+      mode: "entry",
+      url: new URL("https://blog.example.com/post/locked"),
+      site: { siteName: "Demo", locale: "en", defaultLocale: "en" },
+      renderIsland: () => null,
+      config: {},
+      model: {
+        entry: {
+          slug: "locked",
+          type: "post",
+          title: "Locked Post",
+          isProtected: true,
+          updatedAt: "2026-04-01",
+        },
+        extras: {
+          entryNotice: {
+            enabledOnPosts: true,
+            enabledOnPages: true,
+            template: "<p>Notice for {post.title}</p>",
+          },
+        },
+      },
+    });
+
+    expect(html).toBeNull();
   });
 
   it("prefers entry.path and formats dates in site.timezone during SSR", () => {

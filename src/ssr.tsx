@@ -25,6 +25,7 @@ interface SsrEntryShape {
   readonly type?: string;
   readonly path?: string;
   readonly title?: string;
+  readonly isProtected?: boolean;
   readonly publishedAt?: string | null;
   readonly updatedAt?: string;
   readonly author?: {
@@ -98,7 +99,7 @@ export const entryNoticeSsrPlugin = defineSsrPlugin({
           if (mode !== "entry") return null;
 
           const entry = model.entry as SsrEntryShape | undefined;
-          if (!entry || typeof entry.slug !== "string") return null;
+          if (!entry || typeof entry.slug !== "string" || entry.isProtected) return null;
 
           const siteView = site as SsrSiteShape;
           const noticeConfig = resolveNoticeConfigFromSlot(model, siteView, config);
